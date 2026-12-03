@@ -106,6 +106,62 @@ def _documents_v3(conn: sqlite3.Connection) -> None:
         UNIQUE (referentiel, numero, rel_path))""")
 
 
+def _learning_v4(conn: sqlite3.Connection) -> None:
+    """Version 4: learning state per lesson, and an append-only history of assessments.
+
+    Existing best scores are kept. Each existing score becomes one history entry, and the lesson
+    is marked TERMINEE only if that score reaches two thirds (the rule in fssc/learning/competency.py).
+    """
+    conn.execute("""CREATE TABLE IF NOT EXISTS learning_progress (
+        lesson_id TEXT PRIMARY KEY,
+        best_score INTEGER NOT NULL,
+        total INTEGER NOT NULL,
+        last_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS learning_assessments (
+        id INTEGER PRIMARY KEY,
+        lesson_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('QUIZ', 'PRATIQUE')),
+        score INTEGER NOT NULL,
+        total INTEGER NOT NULL,
+        passed INTEGER NOT NULL,
+        evaluator TEXT NOT NULL,
+        taken_at TEXT NOT NULL,
+        note TEXT)""")
+    conn.execute("""CREATE TRIGGER IF NOT EXISTS learning_assessment_no_update
+        BEFORE UPDATE ON learning_assessments
+        BEGIN SELECT RAISE(ABORT, 'historique non modifiable'); END""")
+    conn.execute("""CREATE TRIGGER IF NOT EXISTS learning_assessment_no_delete
+        BEFORE DELETE ON learning_assessments
+        BEGIN SELECT RAISE(ABORT, 'historique non supprimable'); END""")
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(learning_progress)")}
+    added = [
+        ("statut", "TEXT NOT NULL DEFAULT 'OUVERTE'"),
+        ("opened_at", "TEXT"),
+        ("completed_at", "TEXT"),
+        ("theorie_validee", "INTEGER NOT NULL DEFAULT 0"),
+        ("pratique_statut", "TEXT NOT NULL DEFAULT 'NON_EVALUEE'"),
+    ]
+    for name, ddl in added:
+        if name not in columns:
+            conn.execute(f"ALTER TABLE learning_progress ADD COLUMN {name} {ddl}")
+    rows = conn.execute(
+        "SELECT lesson_id, best_score, total, last_at FROM learning_progress lp "
+        "WHERE NOT EXISTS (SELECT 1 FROM learning_assessments a WHERE a.lesson_id = lp.lesson_id)"
+    ).fetchall()
+    for lesson_id, best, total, last_at in rows:
+        passed = 1 if total and best * 3 >= total * 2 else 0
+        conn.execute(
+            "INSERT INTO learning_assessments (lesson_id, kind, score, total, passed, evaluator, taken_at, note) "
+            "VALUES (?, 'QUIZ', ?, ?, ?, 'historique avant migration 4', ?, 'meilleur score conservé')",
+            (lesson_id, best, total, passed, last_at),
+        )
+        conn.execute(
+            "UPDATE learning_progress SET statut=?, theorie_validee=?, completed_at=?, opened_at=? "
+            "WHERE lesson_id=?",
+            ("TERMINEE" if passed else "EN_COURS", passed, last_at if passed else None, last_at, lesson_id),
+        )
+
+
 @dataclass(frozen=True)
 class Migration:
     version: int
@@ -117,6 +173,7 @@ MIGRATIONS: List[Migration] = [
     Migration(1, "audit_log et second_confirme_le", _baseline_v1),
     Migration(2, "requirement_meta (métadonnées des exigences)", _requirement_meta_v2),
     Migration(3, "documents gérés, révisions figées, liens exigence-document", _documents_v3),
+    Migration(4, "progression de formation et historique des évaluations", _learning_v4),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (
