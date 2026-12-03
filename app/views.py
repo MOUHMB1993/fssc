@@ -49,7 +49,7 @@ def dashboard():
         return
     with closing(_connect()) as conn:
         docs = conn.execute("SELECT COUNT(*), SUM(passages) FROM documents").fetchone()
-        clauses = conn.execute("SELECT COUNT(*) FROM clauses").fetchone()[0] - len(registry.chapter_clauses(conn))
+        clauses = len(registry.gap_clauses(conn)) - len(registry.chapter_clauses(conn))
         confirmed = conn.execute(
             "SELECT COUNT(DISTINCT referentiel || numero) FROM evidence_links WHERE statut='confirme'"
         ).fetchone()[0]

@@ -144,10 +144,26 @@ def open_findings(conn: sqlite3.Connection) -> List[Dict]:
     return [{"annee": a, "clause": c, "constat": k, "statut": s} for a, c, k, s in rows]
 
 
+# Temporary (decision of 2026-12-03): ISO 22002 requirements stay in the register but are kept
+# out of the gap calculation, the dashboard counts and the readiness checklist until their
+# applicability to the factory is verified. Remove an entry here to bring it back.
+EXCLUDED_FROM_GAPS = ("ISO 22002-1:2025", "ISO 22002-100:2025")
+
+
+def gap_clauses(conn: sqlite3.Connection) -> list:
+    """(referentiel, numero, titre) of the requirements used for gaps, in register order."""
+    placeholders = ",".join("?" * len(EXCLUDED_FROM_GAPS))
+    return conn.execute(
+        f"SELECT referentiel, numero, titre FROM clauses WHERE referentiel NOT IN ({placeholders}) "
+        "ORDER BY referentiel, rowid",
+        EXCLUDED_FROM_GAPS,
+    ).fetchall()
+
+
 def chapter_clauses(conn: sqlite3.Connection) -> set:
     """Chapter headings: clauses that have sub-requirements and no link of their own
     (e.g. 8 when 8.1 ... 8.9 exist). They are not requirements to prove."""
-    clauses = conn.execute("SELECT referentiel, numero FROM clauses").fetchall()
+    clauses = [(r, n) for r, n, _ in gap_clauses(conn)]
     chapters = set()
     for referentiel, numero in clauses:
         if not any(r == referentiel and n.startswith(numero + ".") for r, n in clauses):
@@ -169,9 +185,7 @@ def gaps(conn: sqlite3.Connection, today: Optional[date] = None,
     today = today or date.today()
     sans_preuve, preuve_ancienne = [], []
     chapters = chapter_clauses(conn)
-    clauses = conn.execute(
-        "SELECT referentiel, numero, titre FROM clauses ORDER BY referentiel, rowid"
-    ).fetchall()
+    clauses = gap_clauses(conn)
     for referentiel, numero, titre in clauses:
         if (referentiel, numero) in chapters:
             continue

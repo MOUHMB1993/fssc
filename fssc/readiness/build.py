@@ -36,9 +36,7 @@ def checklist_rows(conn: sqlite3.Connection, today: date) -> List[Dict]:
     """One row per requirement, with its state and the next action."""
     rows = []
     chapters = reg.chapter_clauses(conn)
-    clauses = conn.execute(
-        "SELECT referentiel, numero, titre FROM clauses ORDER BY referentiel, rowid"
-    ).fetchall()
+    clauses = reg.gap_clauses(conn)  # ISO 22002 kept out temporarily (see registry.EXCLUDED_FROM_GAPS)
     for referentiel, numero, titre in clauses:
         confirmed = _confirmed_links(conn, referentiel, numero)
         proposed = _count(conn,

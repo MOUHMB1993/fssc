@@ -6,10 +6,12 @@ Sources:
 """
 
 import csv
+import re
 import sqlite3
 from pathlib import Path
 
 from fssc.clauses.parser import find_clauses, locate_bodies
+from fssc.core import migrations
 from fssc.index.store import init_db
 
 PROJECT = Path(__file__).resolve().parents[2]
@@ -95,20 +97,91 @@ def _v7_items(conn):
     return items
 
 
+# ISO 22002 (English official text of the 2025 editions, the only readable complete version).
+ISO22002_1_FILE = "2 docuemnt audite et reference FSSC22000\\FSSC22000 -2025\\ISOTS 22002 2025\\1-iso_22002-1_2025en.pdf"
+ISO22002_100_FILE = "2 docuemnt audite et reference FSSC22000\\FSSC22000 -2025\\ISOTS 22002 2025\\4-iso_22002-100_2025en.pdf"
+ISO22002_1_REF = "ISO 22002-1:2025"
+ISO22002_100_REF = "ISO 22002-100:2025"
+ISO22002_EDITION = "{ref}, première édition 2025-07 (texte anglais officiel)"
+
+# Footer lines printed on every page of ISO documents; they are not requirement text.
+_FOOTER = re.compile(r"ISO\s*2025|All rights reserved")
+MIN_BODY_CHARS = 60  # an entry needs at least this much requirement text
+
+
+def _without_footers(text: str) -> str:
+    return "\n".join(line for line in text.splitlines() if not _FOOTER.search(line))
+
+
+# Contents lines carry dot leaders and a page number; "Scope", "Normative references" and the
+# terms and definitions (clause 3) are not requirements.
+_DOT_LEADER = re.compile(r"\.{4,}|\s\d+$")
+_NOT_A_REQUIREMENT = re.compile(r"^(1|2|3(\.\d+)*)$")
+
+
+def iso22002_items(text: str):
+    """(number, title) of the clause entries that have requirement text, in document order.
+
+    The contents list repeats every number; only the last occurrence (the body) is kept.
+    """
+    candidates = [
+        c for c in find_clauses(_without_footers(text))
+        if len(c.body) >= MIN_BODY_CHARS
+        and not _DOT_LEADER.search(c.title)
+        and not _NOT_A_REQUIREMENT.match(c.number)
+    ]
+    last = {c.number: c for c in candidates}
+    return [(c.number, c.title) for c in candidates if last[c.number] is c]
+
+
+def iso22002_rows(pages, referentiel: str, source: str):
+    """Rows for `clauses` from (page, text) pairs of an ISO 22002 file."""
+    clean = [(number, _without_footers(text)) for number, text in pages]
+    text = "\n".join(t for _, t in clean)
+    return _extract(clean, referentiel, source, iso22002_items(text))
+
+
+def _meta(referentiel: str):
+    """(edition, langue) of a referentiel, as stated on its cover page."""
+    if referentiel.startswith("ISO 22000"):
+        return "ISO 22000:2018, deuxième édition 2018-06", "fr"
+    if referentiel.startswith("FSSC 22000 v7"):
+        return "FSSC 22000 Version 7.0, mai 2026", "en"
+    if referentiel == ISO22002_1_REF:
+        return ISO22002_EDITION.format(ref=ISO22002_1_REF), "en"
+    if referentiel == ISO22002_100_REF:
+        return ISO22002_EDITION.format(ref=ISO22002_100_REF), "en"
+    raise ValueError(f"référentiel inconnu : {referentiel}")
+
+
 def build() -> dict:
     conn = sqlite3.connect(str(DB_PATH))
     init_db(conn)
+    if migrations.pending(conn):
+        conn.close()
+        raise RuntimeError("Migrations en attente : lancer d'abord `python -m fssc.core migrate`.")
     conn.executescript(CREATE)
     conn.execute("DELETE FROM clauses")
+    conn.execute("DELETE FROM requirement_meta")
 
     iso = _extract(_pages(conn, ISO_FILE, ISO_PAGES), "ISO 22000:2018", ISO_FILE, _iso_items(conn))
     v7 = _extract(_pages(conn, V7_FILE, V7_PAGES), "FSSC 22000 v7 — 2.5", V7_FILE, _v7_items(conn))
+    iso22002_1 = iso22002_rows(_pages(conn, ISO22002_1_FILE, range(1, 1000)), ISO22002_1_REF, ISO22002_1_FILE)
+    # ISO 22002 texts are read from the same passages table (no re-extraction of the PDFs).
+    iso22002_100 = iso22002_rows(_pages(conn, ISO22002_100_FILE, range(1, 1000)), ISO22002_100_REF, ISO22002_100_FILE)
+    rows = iso + v7 + iso22002_1 + iso22002_100
 
-    for row in iso + v7:
+    for row in rows:
         conn.execute(
             "INSERT INTO clauses (referentiel, numero, titre, extrait, source, page) "
             "VALUES (:referentiel, :numero, :titre, :extrait, :source, :page)",
             row,
+        )
+        edition, langue = _meta(row["referentiel"])
+        conn.execute(
+            "INSERT INTO requirement_meta (referentiel, numero, edition, langue, categorie, applicabilite, verification) "
+            "VALUES (?, ?, ?, ?, 'exigence officielle', 'à vérifier', 'à valider')",
+            (row["referentiel"], row["numero"], edition, langue),
         )
     conn.commit()
 
@@ -117,11 +190,12 @@ def build() -> dict:
         writer = csv.writer(fh, delimiter=";")
         writer.writerow(["référentiel", "numéro", "titre", "extrait (texte officiel)",
                          "source", "page PDF", "statut"])
-        for row in iso + v7:
+        for row in rows:
             writer.writerow([row["referentiel"], row["numero"], row["titre"], row["extrait"],
                              row["source"], row["page"], "à valider"])
     conn.close()
-    return {"iso_22000": len(iso), "fssc_v7_2_5": len(v7)}
+    return {"iso_22000": len(iso), "fssc_v7_2_5": len(v7),
+            "iso_22002_1_2025": len(iso22002_1), "iso_22002_100_2025": len(iso22002_100)}
 
 
 if __name__ == "__main__":

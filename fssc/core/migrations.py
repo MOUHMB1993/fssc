@@ -35,6 +35,33 @@ def _baseline_v1(conn: sqlite3.Connection) -> None:
             conn.execute("ALTER TABLE evidence_links ADD COLUMN second_confirme_le TEXT")
 
 
+def _requirement_meta_v2(conn: sqlite3.Connection) -> None:
+    """Version 2: metadata of each requirement (edition, language, category, applicability).
+
+    Keyed like `clauses`, so no existing row is changed. Existing clauses receive their edition
+    from the referentiel name; applicability stays 'à vérifier' until the user confirms it.
+    """
+    conn.execute("""CREATE TABLE IF NOT EXISTS requirement_meta (
+        referentiel TEXT NOT NULL,
+        numero TEXT NOT NULL,
+        edition TEXT,
+        langue TEXT,
+        categorie TEXT NOT NULL DEFAULT 'exigence officielle',
+        applicabilite TEXT NOT NULL DEFAULT 'à vérifier',
+        verification TEXT NOT NULL DEFAULT 'à valider',
+        PRIMARY KEY (referentiel, numero))""")
+    if _table_exists(conn, "clauses"):
+        conn.execute("""INSERT OR IGNORE INTO requirement_meta (referentiel, numero, edition, langue)
+            SELECT referentiel, numero,
+              CASE WHEN referentiel LIKE 'ISO 22000%' THEN 'ISO 22000:2018, deuxième édition 2018-06'
+                   WHEN referentiel LIKE 'FSSC 22000 v7%' THEN 'FSSC 22000 Version 7.0, mai 2026'
+                   ELSE NULL END,
+              CASE WHEN referentiel LIKE 'ISO 22000%' THEN 'fr'
+                   WHEN referentiel LIKE 'FSSC 22000 v7%' THEN 'en'
+                   ELSE NULL END
+            FROM clauses""")
+
+
 @dataclass(frozen=True)
 class Migration:
     version: int
@@ -44,6 +71,7 @@ class Migration:
 
 MIGRATIONS: List[Migration] = [
     Migration(1, "audit_log et second_confirme_le", _baseline_v1),
+    Migration(2, "requirement_meta (métadonnées des exigences)", _requirement_meta_v2),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (

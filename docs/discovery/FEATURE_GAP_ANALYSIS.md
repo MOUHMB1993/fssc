@@ -1,124 +1,144 @@
-# Analyse des écarts fonctionnels
+# Analyse des écarts fonctionnels (v2)
 
-Date : 2026-12-03. Classement : **EXISTS** (déjà implémenté et vérifié), **PARTIAL** (implémenté mais incomplet), **MISSING** (absent), **NEEDS_VALIDATION** (implémenté, pas assez vérifié).
+Date : 2026-12-03. Légende :
+- **EXISTS** : implémenté et vérifié.
+- **PARTIAL** : implémenté mais incomplet.
+- **MISSING** : absent.
+- **NEEDS_VALIDATION** : implémenté, mais pas assez vérifié.
+
+Les statuts tiennent compte de la phase 0b (sauvegardes, migrations, journal d'audit, Git).
 
 ## A. Standards & Knowledge Engine
 
-| Fonctionnalité demandée | Statut | Constat |
+| Fonctionnalité | Statut | Constat |
 |---|---|---|
-| Registre principal des exigences (FSSC v7, ISO 22000, ISO 22002, exigences additionnelles) | PARTIAL | 63 entrées : ISO 22000 (partielle, sous-clauses incomplètes) et FSSC v7 §2.5. Aucune entrée ISO 22002. |
-| Identifiant d'exigence | PARTIAL | Clé (référentiel, numéro). Pas d'identifiant stable indépendant. |
-| Norme, édition et date de publication | MISSING | Le référentiel est une chaîne de texte libre. |
-| Numéro de clause et référence source | PARTIAL | Numéro présent. Page source non stockée dans `clauses`. |
-| Explication pédagogique par exigence | PARTIAL | Seulement 12 leçons, qui couvrent environ 20 clauses. |
+| Registre des exigences : ISO 22000:2018 | PARTIAL | 42 entrées ; sous-articles 8.5.x et 8.9.x non entièrement listés. |
+| Registre : FSSC v7 (exigences additionnelles) | PARTIAL | 21 entrées (§2.5) ; §2.1 à 2.4 et parties 3+ non structurées. |
+| Registre : ISO 22002-1:2025 et ISO 22002-100:2025 | MISSING | Aucune entrée dans `clauses`. Sources présentes dans le dossier, extraction FR de mauvaise qualité (F3). |
+| Registre : PRP / PRPo / CCP / HACCP (texte de référence) | MISSING | Pas de référence structurée ; seulement des leçons. |
+| Identifiant stable d'exigence | PARTIAL | Clé composite (référentiel, numéro) ; pas d'identifiant propre. |
+| Édition et date de publication | MISSING | Le référentiel est un texte libre. |
+| Numéro de clause et source | PARTIAL | Numéro et source présents ; page présente dans la table mais pas renseignée partout (à vérifier). |
+| Explication pédagogique par exigence | PARTIAL | 12 leçons couvrant environ 20 clauses. |
 | Applicabilité à l'usine | MISSING | Aucun champ. |
-| Documents et preuves liés | PARTIAL | Via `evidence_links`, pas de table de liens exigence–document séparée. |
-| Statut de vérification | PARTIAL | Statut de preuve seulement, pas de statut de l'exigence elle-même. |
-| Séparation des 4 catégories (officiel, pédagogique, IA, recommandation usine) | MISSING | Aucun marquage dans les données. |
-| Vérification des éditions et de l'applicabilité des normes | MISSING | Aucun contrôle. |
+| Liens exigence ↔ document | PARTIAL | Via `evidence_links` uniquement (pas de table dédiée). |
+| Statut de vérification de l'exigence | PARTIAL | Statut de preuve seulement, pas de statut de l'exigence. |
+| Séparation des quatre catégories (officiel, pédagogique, IA, recommandation usine) | MISSING | Aucun marquage dans les données. |
+| Vérification des éditions et de l'applicabilité | MISSING | Aucun contrôle automatique ni manuel enregistré. |
 
 ## B. Document Management System
 
 | Fonctionnalité | Statut | Constat |
 |---|---|---|
-| Inventaire des documents | EXISTS | 2 306 fichiers, lecture seule. |
-| Extraction (PDF, DOCX, XLSX, PPTX, VSDX) | EXISTS | 1 715 fichiers traités, 0 erreur. |
+| Inventaire en lecture seule | EXISTS | 2 306 fichiers, 0 erreur. |
+| Extraction PDF, DOCX, XLSX, PPTX, VSDX | EXISTS | 1 715 fichiers traités. |
 | Recherche plein texte | EXISTS | FTS5, 18 140 passages. |
-| Types de documents (procédures, PRP, HACCP, etc.) | PARTIAL | Classification par dossier, pas de catégorie métier. |
+| Types métier (procédure, instruction, HACCP, PRP/PRPo/CCP, spécification, fiche, enregistrement de suivi, rapport d'audit, NC, plan d'action, preuve photo) | PARTIAL | Classement par dossier et mots-clés ; pas de catégorie métier enregistrée. |
 | Cycle de vie (brouillon, revue, approuvé, obsolète) | MISSING | |
-| Code, titre, propriétaire, version, dates, approbation | MISSING | |
+| Code, titre, service, propriétaire, version, dates, approbation | MISSING | `documents` ne contient que le chemin, la taille, la date de modification et le statut d'extraction. |
 | Historique des révisions et journal des modifications | MISSING | |
-| Préservation des versions originales | PARTIAL | Les fichiers sources sont préservés (lecture seule). Pas de gestion des versions logiques. |
-| Revue IA d'un document | MISSING | |
-| Garantie qu'une IA n'écrase pas un document approuvé | NEEDS_VALIDATION | Aucune écriture IA n'existe aujourd'hui, donc la règle n'est pas encore nécessaire. |
+| Conservation des versions originales | PARTIAL | Fichiers sources préservés (lecture seule) ; pas de gestion des versions logiques. |
+| Revue IA d'un document (analyse, comparaison, proposition) | MISSING | |
+| Garantie : l'IA n'écrase jamais un document approuvé | NEEDS_VALIDATION | Aucune écriture IA n'existe ; la règle sera nécessaire dès la phase de révision. |
+| Photos comme preuves | PARTIAL | Images inventoriées (environ 280) ; pas d'OCR ni de lien vers une exigence. |
 
 ## C. Factory Knowledge & Operations
 
 | Fonctionnalité | Statut | Constat |
 |---|---|---|
-| Modèle des zones, étages, lignes et équipements | MISSING | |
-| Équipements listés (FOX01, FOX02, HOLLOW, HEBENSTREIT 01/02, etc.) | MISSING | Mentionnés dans les documents, pas dans une table. |
-| Filtres, aimants, détecteurs de métaux, manomètres, cuves | MISSING | |
-| Chaîne Zone → Ligne → Équipement → Danger → Mesure → Exigence → Document → Preuve | MISSING | Seules les chaînes Exigence → Document → Preuve existent. |
+| Zones, étages, lignes, équipements | MISSING | Aucun modèle. |
+| Équipements cités (FOX01, FOX02, HOLLOW, HEBENSTREIT 01 et 02, tartinage, rework, broyage du sucre, traitement d'eau, magasins) | MISSING | Non présents dans le code. Leur présence dans les documents source n'est **pas vérifiée** à ce stade : à confirmer avant toute saisie. |
+| Filtres, aimants, détecteurs de métaux, plexiglas, verre, manomètres, cuves, mélangeurs, convoyeurs | MISSING | Aucune table. |
+| Chaîne Zone → Ligne → Équipement → Danger → Mesure → Exigence → Document → Preuve | MISSING | Seule la chaîne Exigence → Document → Preuve existe. |
+| Points de surveillance et limites | MISSING | Aucune donnée ; ne doivent pas être inventés. |
 | Carte interactive par étage | MISSING | |
 
 ## D. FSSC Academy
 
 | Fonctionnalité | Statut | Constat |
 |---|---|---|
-| Leçons structurées | PARTIAL | 12 leçons, 36 questions, contenu en Python. |
+| Parcours structuré (12 semaines) | PARTIAL | 12 leçons, 36 questions, contenu en Python. |
 | Quiz et score | EXISTS | Meilleur score conservé. |
-| Progression (terminée, en cours, dernière position) | PARTIAL | Seul le meilleur score est conservé. Pas de « dernière position » ni d'état « ouverte ». |
-| Historique des évaluations | MISSING | Une seule ligne par leçon. |
-| Apprentissage adaptatif, lacunes, recommandations | MISSING | |
-| Cas pratique et évaluation par rubrique | MISSING | |
+| Progression : terminée, en cours, dernière position | PARTIAL | Une ligne par leçon ; pas de dernière position ni d'état « ouverte ». |
+| Historique des évaluations | MISSING | |
+| Terminée seulement après évaluation réussie | MISSING | Aujourd'hui, une leçon se « termine » au premier score enregistré ; à vérifier dans `views.learning`. |
+| Structure en 10 parties (objectifs, exigences, explication, exemples, cas usine, évaluation, références, documents liés, compétence) | MISSING | Le contenu actuel couvre objectifs, explication et quiz seulement. |
+| Apprentissage adaptatif (lacunes, recommandations) | MISSING | |
 | Compétence théorique et pratique séparées | MISSING | |
-| Lien vers documents de l'usine | PARTIAL | Preuves confirmées affichées ; documents de procédures non liés. |
+| Lien vers documents de l'usine | PARTIAL | Preuves confirmées affichées ; procédures non liées. |
+| Arabe | MISSING | Demandé « où utile » : interface et contenu en français seulement. |
 
 ## E. Factory Application Mode
 
 | Fonctionnalité | Statut | Constat |
 |---|---|---|
-| Cas réel (exemple : filtration) | MISSING | |
-| Évaluation IA d'une réponse d'apprenant | MISSING | |
-| Génération d'exercices ciblés | MISSING | |
+| Cas réel (exemple : PRPo filtration, avec 2 mm et 5 mm à vérifier) | MISSING | Les valeurs ne sont pas vérifiées dans les documents d'usine : elles ne doivent pas être utilisées telles quelles. |
+| Étapes : comprendre, exemple d'usine, cas réel, évaluation IA, documentation, compétence | MISSING | |
+| Évaluation d'une réponse selon une grille fixe | MISSING | |
+| Exercices générés pour les points faibles | MISSING | |
 
 ## F. AI Assistant & RAG
 
 | Fonctionnalité | Statut | Constat |
 |---|---|---|
-| Recherche dans les documents (extraits) | EXISTS | 6 extraits, 800 caractères, FTS. |
-| Réponses citées | PARTIAL | Consigne demandant les citations. Pas de validation des citations retournées. |
-| Filtrage de pertinence et priorisation des sources | PARTIAL | Classement FTS seulement. |
-| Recherche dans les exigences officielles | PARTIAL | Le référentiel FSSC v7 est indexé comme document, pas comme exigences structurées. |
-| Limites de contexte | EXISTS | Extraits limités. |
+| Recherche de passages (FTS) et extraits | EXISTS | 6 extraits au plus, 800 caractères. |
+| Réponses avec citations | PARTIAL | Consigne demandant les citations ; **pas de validation** des citations renvoyées. |
+| Filtrage de pertinence, priorisation des sources | PARTIAL | Classement FTS seulement, sans priorité par type de source. |
+| Recherche dans les exigences officielles | PARTIAL | FSSC v7 indexé comme document, pas comme exigences structurées. |
+| Recherche dans les preuves | MISSING | |
+| Indication des sources (officielle, légale, interne, IA) | MISSING | |
+| Avertissement si preuves insuffisantes | MISSING | |
 | Cache des réponses | MISSING | |
-| Routage de modèles (simple / complexe) | MISSING | Un seul modèle (Haiku 5.5). |
+| Routage de modèles | MISSING | Un seul modèle, `claude-haiku-5-5`. |
 | Estimation des jetons | EXISTS | Estimation à 3,5 caractères par jeton. |
-| Journal d'usage | EXISTS | `api_usage`. |
-| Plafond mensuel | EXISTS | 10 $, appliqué avant appel. |
-| Clé API protégée | EXISTS | Variable d'environnement. |
+| Journal d'usage | EXISTS | `api_usage` (coût estimé et réel, sans contenu). |
+| Plafond mensuel 10 $ | EXISTS | Vérifié avant appel. |
+| Clé API protégée | EXISTS | Variable d'environnement, aucune clé dans le dépôt. |
 | Historique des questions | MISSING | |
 | Préparation de questions d'audit | MISSING | |
 | Génération de cas pratiques | MISSING | |
 | Évaluation de réponses d'apprenants | MISSING | |
+| Tarifs des modèles | NEEDS_VALIDATION | Tarifs dans `budget.py` à confirmer sur la page officielle. |
 
 ## G. Base de données et intégrité
 
 | Fonctionnalité | Statut | Constat |
 |---|---|---|
 | SQLite + FTS5 | EXISTS | |
-| Migrations versionnées | MISSING | `user_version` = 0. |
-| Sauvegarde et restauration | MISSING | |
-| Récupération après opération interrompue | PARTIAL | Transactions simples (commit en fin d'opération). Pas de procédure formelle. |
-| Compatibilité ascendante | PARTIAL | Colonne ajoutée à la volée. |
-| Tables proposées (factory_areas, equipment, documents, revisions, etc.) | MISSING | Non créées (attendu). |
+| Migrations versionnées | EXISTS | Phase 0b : `user_version` = 1, migration 1. |
+| Sauvegarde quotidienne et avant migration | EXISTS | 10 jours conservés. Même disque que la base. |
+| Restauration explicite | EXISTS | Testée sur copie. |
+| Récupération après interruption | PARTIAL | Migration reprise détectée ; pas de procédure pour les autres opérations. |
+| Compatibilité ascendante | EXISTS | Migrations idempotentes. |
+| Journal d'audit des confirmations | PARTIAL | `audit_log` créée et alimentée par les actions de confirmation ; 0 ligne au 2026-12-03 (aucune action depuis). |
+| Utilisateurs et droits | MISSING | Opérateur = variable d'environnement, ce n'est pas une identité. |
+| Tables proposées (factory_areas, equipment, documents_managed, etc.) | MISSING | À créer après validation. |
 
 ## H. Interface
 
 | Page demandée | Statut | Page existante |
 |---|---|---|
-| Tableau de bord | EXISTS | Tableau de bord |
-| Standards & Requirements | PARTIAL | Matrice exigences–preuves (sans détail de l'exigence) |
-| Document Management | MISSING | |
-| Evidence Matrix | EXISTS | Matrice |
-| Factory Map | MISSING | |
-| FSSC Academy | EXISTS | Formation |
-| Factory Application Mode | MISSING | |
-| AI Assistant | EXISTS | Assistant IA |
-| CAR & Corrective Actions | PARTIAL | Suivi CAR, lecture seule (modification impossible depuis l'interface) |
-| Audit Readiness | PARTIAL | Génération par ligne de commande, pas de page |
-| Settings & Administration | PARTIAL | Paramètres, lecture seule |
+| 1. Tableau de bord | EXISTS | Tableau de bord (libellés tronqués à corriger) |
+| 2. Standards & Requirements | PARTIAL | Matrice (pas de fiche détaillée par exigence) |
+| 3. Document Management | MISSING | — |
+| 4. Evidence Matrix | EXISTS | Matrice exigences–preuves |
+| 5. Factory Map | MISSING | — |
+| 6. FSSC Academy | PARTIAL | Formation |
+| 7. Factory Application Mode | MISSING | — |
+| 8. AI Assistant | PARTIAL | Assistant IA |
+| 9. CAR & Corrective Actions | PARTIAL | Suivi CAR, lecture seule |
+| 10. Audit Readiness | PARTIAL | Génération en ligne de commande ; pas de page |
+| 11. Settings & Administration | PARTIAL | Paramètres, lecture seule |
 
 ## I. Performance et hébergement
 
 | Exigence | Statut | Constat |
 |---|---|---|
-| Exécution locale, 8 Go RAM | EXISTS | Aucun LLM local. |
-| Traitement incrémental | PARTIAL | L'extraction ne traite pas les fichiers déjà indexés (à confirmer dans `index/__main__.py`). |
-| Fonctionnement hors ligne | EXISTS | Tout sauf l'appel API. |
-| Synchronisation | MISSING | Pas de synchronisation (aucun besoin actuel). |
+| Exécution locale, 8 Go de RAM | EXISTS | Aucun LLM local. Mesure réelle à faire sur le poste (i3, 7,9 Go). |
+| Traitement incrémental de l'extraction | PARTIAL | À confirmer dans `index/__main__.py`. |
+| Fonctionnement hors ligne | EXISTS | Sauf l'appel API. |
+| Synchronisation | MISSING | Pas de besoin actuel. |
 
 ## J. Synthèse
 
-Les fonctions qui existent sont celles du cœur d'audit (inventaire, recherche, preuves, CAR, lacunes, budget IA). Les fonctions manquantes sont surtout celles de la gestion documentaire, de la modélisation de l'usine et du mode atelier.
+Le cœur d'audit (inventaire, recherche, preuves, CAR, lacunes, budget IA, sauvegardes) existe. Ce qui manque pour la plateforme demandée : référentiels complets, gestion documentaire, modèle de l'usine, mode atelier et compétences. Ces éléments dépendent de données que l'utilisateur doit confirmer ou fournir.
