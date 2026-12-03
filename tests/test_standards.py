@@ -112,6 +112,22 @@ class Iso22002ExtractionTest(unittest.TestCase):
         self.assertIn("4.2", items)
         self.assertNotIn("7.1", items, "chapter-level 'General' without requirement text is not an entry")
 
+    def test_cross_reference_clauses_are_kept_and_categorised(self):
+        # ISO 22002-1 often says only that the Part 100 requirements apply: the clause exists, and is a reference.
+        text = (
+            "4.2 Environment\n"
+            "The requirements in ISO 22002-100 shall apply.\n"
+            "© ISO 2025 – All rights reserved\n"
+            "4.3 Construction and layout\n"
+            "The requirements in ISO 22002-100 shall apply. Drains shall not pass over product areas.\n"
+        )
+        numbers = [number for number, _ in iso22002_items(text)]
+        self.assertEqual(numbers, ["4.2", "4.3"])
+        rows = iso22002_rows([(9, text)], "ISO 22002-1:2025", "1-iso_22002-1_2025en.pdf")
+        by_number = {r["numero"]: r for r in rows}
+        self.assertEqual(by_number["4.2"]["categorie"], "renvoi vers ISO 22002-100")
+        self.assertEqual(by_number["4.3"]["categorie"], "exigence officielle")
+
     def test_contents_lines_scope_and_terms_are_not_entries(self):
         text = (
             "5.4 Storage of food, packaging materials, ingredients and non-food chemicals.........2\n"

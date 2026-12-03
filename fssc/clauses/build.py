@@ -119,6 +119,17 @@ _DOT_LEADER = re.compile(r"\.{4,}|\s\d+$")
 _NOT_A_REQUIREMENT = re.compile(r"^(1|2|3(\.\d+)*)$")
 
 
+# ISO 22002-1 often states only that the Part 100 requirements apply: the clause exists, its
+# requirements are in ISO 22002-100. Such clauses are kept and categorised as references.
+_REFERENCE_ONLY = re.compile(r"^The requirements in ISO 22002-100( and the following)? shall apply\.?( \d{1,2})?$")
+REFERENCE_CATEGORY = "renvoi vers ISO 22002-100"
+REQUIREMENT_CATEGORY = "exigence officielle"
+
+
+def _is_reference(body: str) -> bool:
+    return bool(_REFERENCE_ONLY.match(body.strip()))
+
+
 def iso22002_items(text: str):
     """(number, title) of the clause entries that have requirement text, in document order.
 
@@ -126,7 +137,7 @@ def iso22002_items(text: str):
     """
     candidates = [
         c for c in find_clauses(_without_footers(text))
-        if len(c.body) >= MIN_BODY_CHARS
+        if (len(c.body) >= MIN_BODY_CHARS or _is_reference(c.body))
         and not _DOT_LEADER.search(c.title)
         and not _NOT_A_REQUIREMENT.match(c.number)
     ]
@@ -138,7 +149,10 @@ def iso22002_rows(pages, referentiel: str, source: str):
     """Rows for `clauses` from (page, text) pairs of an ISO 22002 file."""
     clean = [(number, _without_footers(text)) for number, text in pages]
     text = "\n".join(t for _, t in clean)
-    return _extract(clean, referentiel, source, iso22002_items(text))
+    rows = _extract(clean, referentiel, source, iso22002_items(text))
+    for row in rows:
+        row["categorie"] = REFERENCE_CATEGORY if _is_reference(row["extrait"]) else REQUIREMENT_CATEGORY
+    return rows
 
 
 def _meta(referentiel: str):
@@ -180,8 +194,8 @@ def build() -> dict:
         edition, langue = _meta(row["referentiel"])
         conn.execute(
             "INSERT INTO requirement_meta (referentiel, numero, edition, langue, categorie, applicabilite, verification) "
-            "VALUES (?, ?, ?, ?, 'exigence officielle', 'à vérifier', 'à valider')",
-            (row["referentiel"], row["numero"], edition, langue),
+            "VALUES (?, ?, ?, ?, ?, 'à vérifier', 'à valider')",
+            (row["referentiel"], row["numero"], edition, langue, row.get("categorie", REQUIREMENT_CATEGORY)),
         )
     conn.commit()
 
