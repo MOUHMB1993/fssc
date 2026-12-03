@@ -1,0 +1,60 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Secrets and local configuration (never commit)
+.env
+.env.*
+*.key
+*.pem
+secrets/
+credentials*
+.claude/
+
+# Databases (factory data, indexed text, usage and audit records)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.tmp
+
+# Backups
+backups/
+
+# Data folder: database, converted copies (may include contracts), generated outputs
+data/
+
+# Generated reports and logs (may describe confidential findings)
+reports/
+logs/
+
+# Standards and reference PDFs (copyrighted, not redistributed)
+referentiels/
+
+# Contracts and confidential documents (never tracked, never deleted from disk)
+*contrat*
+*Contrat*
+*CONTRAT*
+*licence*
+*LICENCE*
+*cahier*des*charges*
+*qualipro*
+*QUALIPRO*
+*CDC*
+*FIDELITE*
+
+# Office temporary lock files
+~$*
+
+# OS and editor files
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
