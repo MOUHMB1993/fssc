@@ -62,6 +62,50 @@ def _requirement_meta_v2(conn: sqlite3.Connection) -> None:
             FROM clauses""")
 
 
+def _documents_v3(conn: sqlite3.Connection) -> None:
+    """Version 3: managed documents, their revisions and their links to requirements.
+
+    `documents` (the indexed files) is not changed: managed documents point to it by rel_path.
+    An approved revision is frozen: a trigger refuses any UPDATE or DELETE of it.
+    """
+    conn.execute("""CREATE TABLE IF NOT EXISTS documents_managed (
+        rel_path TEXT PRIMARY KEY,
+        code TEXT UNIQUE NOT NULL,
+        titre TEXT NOT NULL,
+        categorie TEXT,
+        service TEXT,
+        proprietaire TEXT,
+        statut TEXT NOT NULL DEFAULT 'DRAFT'
+            CHECK (statut IN ('DRAFT', 'UNDER_REVIEW', 'APPROVED', 'OBSOLETE')),
+        created_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS document_revisions (
+        id INTEGER PRIMARY KEY,
+        rel_path TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('APPROVED', 'PROPOSAL')),
+        statut TEXT NOT NULL CHECK (statut IN ('DRAFT', 'APPROVED')),
+        created_at TEXT NOT NULL,
+        author TEXT NOT NULL,
+        summary TEXT,
+        sha256 TEXT,
+        stored_path TEXT,
+        frozen INTEGER NOT NULL DEFAULT 0,
+        UNIQUE (rel_path, version))""")
+    conn.execute("""CREATE TRIGGER IF NOT EXISTS revision_frozen_no_update
+        BEFORE UPDATE ON document_revisions WHEN OLD.frozen = 1
+        BEGIN SELECT RAISE(ABORT, 'révision figée : modification interdite'); END""")
+    conn.execute("""CREATE TRIGGER IF NOT EXISTS revision_no_delete
+        BEFORE DELETE ON document_revisions
+        BEGIN SELECT RAISE(ABORT, 'révision non supprimable'); END""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS requirement_document_links (
+        id INTEGER PRIMARY KEY,
+        referentiel TEXT NOT NULL,
+        numero TEXT NOT NULL,
+        rel_path TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE (referentiel, numero, rel_path))""")
+
+
 @dataclass(frozen=True)
 class Migration:
     version: int
@@ -72,6 +116,7 @@ class Migration:
 MIGRATIONS: List[Migration] = [
     Migration(1, "audit_log et second_confirme_le", _baseline_v1),
     Migration(2, "requirement_meta (métadonnées des exigences)", _requirement_meta_v2),
+    Migration(3, "documents gérés, révisions figées, liens exigence-document", _documents_v3),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (

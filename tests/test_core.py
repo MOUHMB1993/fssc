@@ -54,8 +54,8 @@ class MigrationTest(_Base):
     def test_existing_database_starts_at_version_zero_and_migrates(self):
         conn = self._conn()
         self.assertEqual(mg.current_version(conn), 0)
-        self.assertEqual(mg.migrate(conn), [1, 2])
-        self.assertEqual(mg.current_version(conn), 2)
+        self.assertEqual(mg.migrate(conn), [1, 2, 3])
+        self.assertEqual(mg.current_version(conn), 3)
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         self.assertIn("audit_log", tables)
         cols = {r[1] for r in conn.execute("PRAGMA table_info(evidence_links)")} if "evidence_links" in tables else set()
@@ -65,7 +65,7 @@ class MigrationTest(_Base):
         conn = self._conn()
         mg.migrate(conn)
         self.assertEqual(mg.migrate(conn), [])
-        self.assertEqual(mg.current_version(conn), 2)
+        self.assertEqual(mg.current_version(conn), 3)
         conn.close()
 
     def test_failed_migration_is_rolled_back_and_recorded(self):
@@ -175,7 +175,7 @@ class BackupTest(_Base):
     def test_startup_is_idempotent(self):
         first = startup.run_startup(self.db, daily_folder=self.daily, pre_folder=self.pre)
         self.assertIsNotNone(first["daily_backup"])
-        self.assertEqual(first["migrated"], [1, 2])
+        self.assertEqual(first["migrated"], [1, 2, 3])
         self.assertEqual(len(list(self.pre.glob("*.db"))), 1)
         second = startup.run_startup(self.db, daily_folder=self.daily, pre_folder=self.pre)
         self.assertIsNone(second["daily_backup"])
