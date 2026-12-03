@@ -18,6 +18,8 @@ PROJECT = Path(__file__).resolve().parents[1]
 if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
 
+from fssc.core import audit  # noqa: E402
+from fssc.documents import lifecycle as lc  # noqa: E402
 from fssc.evidence import registry  # noqa: E402
 from fssc.index import store  # noqa: E402
 
@@ -328,6 +330,141 @@ def learning():
     st.dataframe([{"leçon": labels[l["id"]],
                    "meilleur score": f"{scores[l['id']][0]} / {scores[l['id']][1]}" if l["id"] in scores else "non commencée"}
                   for l in content.LESSONS], width="stretch", hide_index=True)
+
+
+DOCUMENT_CATEGORIES = [
+    "procédure", "instruction de travail", "étude HACCP", "PRP", "PRPo", "CCP",
+    "spécification", "fiche", "formulaire", "enregistrement de suivi", "rapport d'audit",
+    "non-conformité", "plan d'action", "preuve photographique", "autre",
+]
+DOCUMENT_STATUS_LABELS = {"DRAFT": "brouillon", "UNDER_REVIEW": "en revue",
+                          "APPROVED": "approuvé", "OBSOLETE": "obsolète"}
+
+
+def _run_action(action, success_text: str) -> None:
+    """Run one lifecycle action and show its outcome; errors are shown, never raised."""
+    try:
+        result = action()
+        st.success(success_text.format(result) if "{}" in success_text else success_text)
+    except (lc.LifecycleError, sqlite3.Error) as exc:
+        st.error(str(exc))
+
+
+def documents():
+    st.title("Gestion documentaire")
+    st.caption("Le fichier d'origine n'est jamais modifié. Une proposition ne remplace jamais un document approuvé.")
+    if _no_db():
+        return
+    operator = audit.operator()
+    if operator == audit.NOT_CONFIGURED:
+        st.warning("Opérateur non configuré : définir la variable FSSC_OPERATOR pour approuver ou accepter.")
+    else:
+        st.caption(f"Opérateur : {operator}")
+    with closing(_connect()) as conn:
+        managed = conn.execute(
+            "SELECT rel_path, code, titre, categorie, service, proprietaire, statut FROM documents_managed ORDER BY code"
+        ).fetchall()
+        indexed = [r[0] for r in conn.execute("SELECT rel_path FROM documents ORDER BY rel_path")]
+        clauses = conn.execute("SELECT referentiel, numero, titre FROM clauses ORDER BY referentiel, rowid").fetchall()
+
+        st.subheader("Documents gérés")
+        if managed:
+            st.dataframe([
+                {"Code": m[1], "Titre": m[2], "Catégorie": m[3], "Service": m[4],
+                 "Propriétaire": m[5], "Statut": DOCUMENT_STATUS_LABELS.get(m[6], m[6])}
+                for m in managed
+            ], hide_index=True)
+        else:
+            st.info("Aucun document géré pour l'instant. Créez-en un ci-dessous à partir d'un fichier indexé.")
+
+        st.subheader("Nouveau document géré")
+        with st.form("create_document"):
+            path = st.selectbox("Fichier indexé", indexed, index=None, placeholder="Choisir un fichier")
+            code = st.text_input("Code (ex. PRO-HYG-01)")
+            titre = st.text_input("Titre")
+            categorie = st.selectbox("Catégorie", DOCUMENT_CATEGORIES)
+            service = st.text_input("Service responsable")
+            proprietaire = st.text_input("Propriétaire")
+            submitted = st.form_submit_button("Créer le document géré")
+        if submitted:
+            if not path or not code.strip() or not titre.strip():
+                st.error("Fichier, code et titre sont obligatoires.")
+            else:
+                _run_action(lambda: lc.create_document(conn, path, code.strip(), titre.strip(),
+                                                       categorie, service.strip(), proprietaire.strip()),
+                            "Document géré créé.")
+
+        if not managed:
+            return
+        st.subheader("Cycle de vie")
+        labels = {f"{m[1]} — {m[2]} ({DOCUMENT_STATUS_LABELS.get(m[6], m[6])})": m[0] for m in managed}
+        choice = st.selectbox("Document", list(labels), key="lifecycle_doc")
+        doc = labels[choice]
+        status = next(m[6] for m in managed if m[0] == doc)
+        c1, c2, c3, c4 = st.columns(4)
+        if c1.button("Mettre en revue", disabled=status != "DRAFT"):
+            _run_action(lambda: lc.set_status(conn, doc, "UNDER_REVIEW"), "Document mis en revue.")
+        if c2.button("Renvoyer en brouillon", disabled=status != "UNDER_REVIEW"):
+            _run_action(lambda: lc.set_status(conn, doc, "DRAFT"), "Document renvoyé en brouillon.")
+        if c3.button("Approuver", disabled=status != "UNDER_REVIEW" or operator == audit.NOT_CONFIGURED):
+            _run_action(lambda: lc.approve(conn, doc), "Document approuvé : version {} figée.")
+        if c4.button("Rendre obsolète", disabled=status != "APPROVED"):
+            _run_action(lambda: lc.set_status(conn, doc, "OBSOLETE"), "Document marqué obsolète.")
+
+        st.subheader("Révisions")
+        revisions = conn.execute(
+            "SELECT version, kind, statut, created_at, author, summary, sha256 FROM document_revisions "
+            "WHERE rel_path=? ORDER BY version", (doc,)
+        ).fetchall()
+        if revisions:
+            st.dataframe([
+                {"Version": r[0], "Type": "approuvée (figée)" if r[1] == "APPROVED" else "proposition",
+                 "Statut": r[2], "Date": r[3], "Auteur": r[4], "Explication": r[5] or "",
+                 "Empreinte SHA-256": (r[6] or "")[:16] + "…"}
+                for r in revisions
+            ], hide_index=True)
+        else:
+            st.info("Aucune révision pour ce document.")
+
+        st.subheader("Proposer une révision (brouillon)")
+        st.caption("Une proposition, qu'elle vienne d'une personne ou de l'IA, est enregistrée comme brouillon. "
+                   "Le document et son fichier ne changent pas.")
+        proposed = st.text_area("Texte proposé", key="proposed_text")
+        explanation = st.text_area("Explication de chaque changement (obligatoire)", key="proposed_why")
+        author = st.text_input("Auteur de la proposition", value="proposition manuelle", key="proposed_author")
+        if st.button("Enregistrer la proposition"):
+            if not proposed.strip() or not explanation.strip():
+                st.error("Le texte proposé et son explication sont obligatoires.")
+            else:
+                _run_action(lambda: lc.propose_revision(conn, doc, proposed, explanation.strip(), author.strip()),
+                            "Proposition enregistrée en brouillon (version {}).")
+
+        st.subheader("Accepter une proposition")
+        st.warning("Accepter une proposition ne modifie pas le fichier officiel : la mise à jour du fichier reste manuelle.")
+        proposal_versions = [r[0] for r in revisions if r[1] == "PROPOSAL" and r[2] == "DRAFT"]
+        if proposal_versions:
+            version = st.selectbox("Proposition en brouillon", proposal_versions, key="accept_version")
+            if st.button("Accepter cette proposition", disabled=operator == audit.NOT_CONFIGURED):
+                _run_action(lambda: lc.approve_proposal(conn, doc, int(version)),
+                            "Proposition acceptée. Mettez le fichier officiel à jour à la main.")
+        else:
+            st.info("Aucune proposition en brouillon pour ce document.")
+
+        st.subheader("Exigences liées")
+        link_labels = {f"{ref} · {num} — {tit}": (ref, num) for ref, num, tit in clauses}
+        link_choice = st.selectbox("Exigence", list(link_labels), index=None,
+                                   placeholder="Choisir une exigence", key="link_clause")
+        if st.button("Lier à cette exigence", disabled=link_choice is None):
+            ref, num = link_labels[link_choice]
+            _run_action(lambda: lc.link_requirement(conn, doc, ref, num), "Lien enregistré.")
+        links = conn.execute(
+            "SELECT referentiel, numero, created_at FROM requirement_document_links WHERE rel_path=? "
+            "ORDER BY referentiel, numero", (doc,)
+        ).fetchall()
+        if links:
+            st.dataframe([{"Référentiel": r[0], "Exigence": r[1], "Date": r[2]} for r in links], hide_index=True)
+        else:
+            st.info("Aucune exigence liée à ce document.")
 
 
 def settings():

@@ -30,6 +30,7 @@ pages = [
     st.Page(views.dashboard, title="Tableau de bord", default=True),
     st.Page(views.search, title="Recherche"),
     st.Page(views.matrix, title="Matrice exigences–preuves"),
+    st.Page(views.documents, title="Gestion documentaire"),
     st.Page(views.car, title="Suivi CAR"),
     st.Page(views.gaps, title="Lacunes"),
     st.Page(views.learning, title="Formation"),
