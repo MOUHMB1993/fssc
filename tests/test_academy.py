@@ -45,8 +45,8 @@ class AcademyMigrationTest(unittest.TestCase):
 
     def test_migration_five_adds_structure_and_keeps_existing_records(self):
         applied = mg.migrate(self.conn)
-        self.assertEqual(applied, [5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
-        self.assertEqual(mg.current_version(self.conn), 14)
+        self.assertEqual(applied, [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+        self.assertEqual(mg.current_version(self.conn), 15)
         self.assertEqual(_snapshot(self.conn), self.before, "progress and history must not change")
 
     def test_all_existing_lessons_are_placed_and_pending_review(self):
@@ -100,7 +100,7 @@ class AcademyMigrationTest(unittest.TestCase):
     def test_migration_can_be_reapplied_after_rollback(self):
         mg.migrate(self.conn)
         mg.rollback_v5(self.conn)
-        self.assertEqual(mg.migrate(self.conn), [5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+        self.assertEqual(mg.migrate(self.conn), [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
         self.assertEqual(_snapshot(self.conn), self.before)
 
 

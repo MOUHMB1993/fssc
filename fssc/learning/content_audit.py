@@ -8,7 +8,8 @@ Sources :
 - ISO 19011 (lignes directrices pour l'audit) n'est pas dans le dossier du projet : la planification ne s'appuie
   que sur la partie 3 de FSSC 22000 v7. À confirmer avant publication.
 
-La leçon s12-fonction-centrale-audit (M7-1) est dans content.py et n'est pas modifiée ici.
+La leçon s12-fonction-centrale-audit est dans content.py et n'est pas modifiée ici. Depuis la migration 15, elle
+est rattachée au parcours P4 (module M4-8), et non plus à P7.
 Le module M7-6 contient des scénarios SIMULÉS et fictifs : ils ne décrivent pas un audit réel.
 Toutes les leçons restent en attente de revue humaine (EN_ATTENTE_REVUE).
 """

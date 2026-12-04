@@ -6,7 +6,7 @@ Date : 2026-12-04.
 Points restant ouverts après correction :
 - deux références ISO citées sans page vérifiée : `s5` Q2 (ISO 22000 8.3) et `s9` Q3 (ISO 22000 8.7) — à contrôler dans la table `clauses` ;
 - ISO 22002-100:2025 (16.2 et 16.3) toujours absente du projet ;
-- `s12` reste en P7 (décision ouverte) ;
+- `s12` : rattachée à P4 (module M4-8) par la migration 15 ; décision prise par l'utilisateur. Attention : 2.5.18 ne s'applique qu'aux sous-catégories BIII, E, F et G (multi-sites), pas à la biscuiterie CIV ;
 - relecture auditeur avant tout passage à `VERIFIEE`.
 
 ## 1. Source de référence

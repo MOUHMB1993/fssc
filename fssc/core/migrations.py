@@ -596,6 +596,23 @@ def _audit_structure_v14(conn: sqlite3.Connection) -> None:
             )
 
 
+def _s12_to_p4_v15(conn: sqlite3.Connection) -> None:
+    """Version 15: lesson s12-fonction-centrale-audit (FSSC 22000 v7, 2.5.18) moves from path P7 (module M7-1)
+    to path P4 (new module M4-8). Module M7-1 is then empty and is removed. Attempts, assessments and progress
+    are keyed by lesson id and are not changed.
+    """
+    conn.execute(
+        "INSERT INTO learning_modules (id, path_id, ordre, titre) VALUES "
+        "('M4-8', 'P4', 8, 'Fonction centrale et audit interne (2.5.18)')")
+    cur = conn.execute(
+        "UPDATE learning_lessons SET module_id = 'M4-8' WHERE id = 's12-fonction-centrale-audit' AND module_id = 'M7-1'")
+    if cur.rowcount != 1:
+        raise RuntimeError("leçon s12-fonction-centrale-audit absente de M7-1")
+    cur = conn.execute("DELETE FROM learning_modules WHERE id = 'M7-1' AND path_id = 'P7'")
+    if cur.rowcount != 1:
+        raise RuntimeError("module M7-1 absent ou non vide")
+
+
 MIGRATIONS: List[Migration] = [
     Migration(1, "audit_log et second_confirme_le", _baseline_v1),
     Migration(2, "requirement_meta (métadonnées des exigences)", _requirement_meta_v2),
@@ -611,6 +628,7 @@ MIGRATIONS: List[Migration] = [
     Migration(12, "académie : parcours P5 (ISO 22002-1 et ISO 22002-100), modules et questions", _iso22002_structure_v12),
     Migration(13, "académie : parcours P6 (management avancé), modules et questions", _avance_structure_v13),
     Migration(14, "académie : parcours P7 (audit), modules et questions", _audit_structure_v14),
+    Migration(15, "académie : s12 (2.5.18, fonction centrale) rattachée au parcours P4", _s12_to_p4_v15),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (
