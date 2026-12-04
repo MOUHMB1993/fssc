@@ -473,6 +473,43 @@ class Migration:
     apply: Callable[[sqlite3.Connection], None]
 
 
+P4_LESSON_IDS = (
+    "s4-defense-fraude", "s5-allergenes-tracabilite", "s7-fournisseurs-etiquetage",
+    "s8-environnement-culture", "s9-controle-transport", "s10-croisee-verification-liberation",
+    "s11-equipements-pertes-communication",
+)
+
+
+def _p4_fssc_v7_v11(conn: sqlite3.Connection) -> None:
+    """Version 11: P4 lessons aligned on FSSC 22000 v7, section 2.5 (pages 19 to 26 of the PDF).
+
+    Titles, questions, options, correct answers, explanations and references are taken from
+    fssc/learning/content.py, as migrations 7 and 8 do. Each question keeps its code and its position, so
+    the correct answer keeps its index and past attempts stay readable. Attempts and assessments are not touched.
+    The lesson s6 is not part of P4 and is not changed.
+    """
+    import json
+    from fssc.learning import content
+
+    lessons = {lesson["id"]: lesson for lesson in content.LESSONS if lesson["id"] in P4_LESSON_IDS}
+    if set(lessons) != set(P4_LESSON_IDS):
+        raise RuntimeError("leçons P4 absentes du contenu")
+    for lesson_id in P4_LESSON_IDS:
+        lesson = lessons[lesson_id]
+        cur = conn.execute("UPDATE learning_lessons SET titre = ? WHERE id = ?", (lesson["titre"], lesson_id))
+        if cur.rowcount != 1:
+            raise RuntimeError(f"leçon absente de la base : {lesson_id}")
+        for position, question in enumerate(lesson["questions"], start=1):
+            cur = conn.execute(
+                "UPDATE learning_questions SET enonce = ?, options = ?, bonnes_reponses = ?, "
+                "explication = ?, reference = ? WHERE code = ?",
+                (question["q"], json.dumps(question["options"], ensure_ascii=False),
+                 json.dumps([question["bonne"]]), question["explication"], question["reference"],
+                 f"{lesson_id}-q{position}"))
+            if cur.rowcount != 1:
+                raise RuntimeError(f"question absente de la base : {lesson_id}-q{position}")
+
+
 MIGRATIONS: List[Migration] = [
     Migration(1, "audit_log et second_confirme_le", _baseline_v1),
     Migration(2, "requirement_meta (métadonnées des exigences)", _requirement_meta_v2),
@@ -484,6 +521,7 @@ MIGRATIONS: List[Migration] = [
     Migration(8, "académie : parcours P2 (maîtrise HACCP), dix modules CXC 1-1969", _haccp_structure_v8),
     Migration(9, "académie : parcours P1 (fondamentaux), sept modules", _fundamentals_v9),
     Migration(10, "académie : correction d'un distracteur ISO 22000 (chapitre 10)", _iso_distractor_v10),
+    Migration(11, "académie : parcours P4 aligné sur FSSC 22000 v7, section 2.5", _p4_fssc_v7_v11),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (
