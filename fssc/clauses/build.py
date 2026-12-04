@@ -3,6 +3,7 @@
 Sources:
 - ISO 22000:2018 (FR), body pages 12 to 47 (page 12 = clause 1, page 48 = Annexe A).
 - FSSC 22000 Version 7.0 (EN, official), section 2.5 Additional Requirements, pages 18 to 27.
+- ISO 9001:2015 (FR, official, version corrigée 2015-09-15), clauses 4 to 10.
 """
 
 import csv
@@ -155,6 +156,49 @@ def iso22002_rows(pages, referentiel: str, source: str):
     return rows
 
 
+# ISO 9001:2015 (French official text, cinquième édition, version corrigée). Clauses 4 to 10 only.
+# The list of clauses comes from the Sommaire (printed pages iii and iv); the text from the body.
+ISO9001_FILE = "1- veille reglementaire\\1-Juridique\\13-ISO  22000\\ISO_9001_2015(F)_1599550388.pdf"
+ISO9001_TOC_PAGES = range(3, 5)
+ISO9001_PAGES = range(11, 32)  # PDF pages 11 to 31 = printed pages 1 to 21 (clause 1 to 10.3), before Annexe A
+ISO9001_REF = "ISO 9001:2015"
+ISO9001_EDITION = "ISO 9001:2015, cinquième édition 2015-09-15, version corrigée 2015-09-15"
+ISO9001_HEADS = {"4", "5", "6", "7", "8", "9", "10"}
+_ISO9001_FOOTER = re.compile(
+    r"^ISO 9001:2015\(F\)$|^NORME INTERNATIONALE$|©\s*ISO 2015|Date livraison|Client : BATIGEC|^\d{1,2}$|^\d{1,2}(\.\d{1,2})+$"
+)
+_TOC_NUMBER = re.compile(r"^(\d{1,2}(?:\.\d{1,2}){0,3})$")
+_TOC_LEADER = re.compile(r"\s*\.{3,}.*$")  # dot leaders and printed page number
+
+
+def iso9001_items(toc_text: str):
+    """(number, title) of clauses 4 to 10 from the Sommaire: a number line, then the title line."""
+    lines = [ln.replace("﻿", "").strip() for ln in toc_text.splitlines()]
+    items = []
+    for index, line in enumerate(lines):
+        match = _TOC_NUMBER.match(line)
+        if not match or match.group(1).split(".")[0] not in ISO9001_HEADS:
+            continue
+        following = [ln for ln in lines[index + 1:index + 3] if ln]
+        if following:
+            title = _TOC_LEADER.sub("", following[0]).strip()
+            if title:
+                items.append((match.group(1), title))
+    return items
+
+
+def _without_iso9001_footers(text: str) -> str:
+    lines = (ln.replace("﻿", "").strip() for ln in text.splitlines())
+    return "\n".join(ln for ln in lines if ln and not _ISO9001_FOOTER.search(ln))
+
+
+def iso9001_rows(conn):
+    """Rows for `clauses` from the indexed French ISO 9001 text (clauses 4 to 10)."""
+    items = iso9001_items("\n".join(text for _, text in _pages(conn, ISO9001_FILE, ISO9001_TOC_PAGES)))
+    body = [(number, _without_iso9001_footers(text)) for number, text in _pages(conn, ISO9001_FILE, ISO9001_PAGES)]
+    return _extract(body, ISO9001_REF, ISO9001_FILE, items)
+
+
 def _meta(referentiel: str):
     """(edition, langue) of a referentiel, as stated on its cover page."""
     if referentiel.startswith("ISO 22000"):
@@ -165,6 +209,8 @@ def _meta(referentiel: str):
         return ISO22002_EDITION.format(ref=ISO22002_1_REF), "en"
     if referentiel == ISO22002_100_REF:
         return ISO22002_EDITION.format(ref=ISO22002_100_REF), "en"
+    if referentiel == ISO9001_REF:
+        return ISO9001_EDITION, "fr"
     raise ValueError(f"référentiel inconnu : {referentiel}")
 
 
@@ -183,7 +229,8 @@ def build() -> dict:
     iso22002_1 = iso22002_rows(_pages(conn, ISO22002_1_FILE, range(1, 1000)), ISO22002_1_REF, ISO22002_1_FILE)
     # ISO 22002 texts are read from the same passages table (no re-extraction of the PDFs).
     iso22002_100 = iso22002_rows(_pages(conn, ISO22002_100_FILE, range(1, 1000)), ISO22002_100_REF, ISO22002_100_FILE)
-    rows = iso + v7 + iso22002_1 + iso22002_100
+    iso9001 = iso9001_rows(conn)
+    rows = iso + v7 + iso22002_1 + iso22002_100 + iso9001
 
     for row in rows:
         conn.execute(
@@ -209,7 +256,8 @@ def build() -> dict:
                              row["source"], row["page"], "à valider"])
     conn.close()
     return {"iso_22000": len(iso), "fssc_v7_2_5": len(v7),
-            "iso_22002_1_2025": len(iso22002_1), "iso_22002_100_2025": len(iso22002_100)}
+            "iso_22002_1_2025": len(iso22002_1), "iso_22002_100_2025": len(iso22002_100),
+            "iso_9001_2015": len(iso9001)}
 
 
 if __name__ == "__main__":
