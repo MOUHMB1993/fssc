@@ -11,6 +11,7 @@ import streamlit as st
 
 from fssc.core import audit
 from fssc.learning import academy as ac
+from fssc.learning import analysis as an
 from fssc.learning import competency, content, providers
 
 _STATE_LABELS = {
@@ -289,12 +290,80 @@ def _competency_view(connect) -> None:
         st.caption("Aucune évaluation enregistrée pour cette leçon.")
 
 
+def _gaps_view(connect) -> None:
+    with closing(connect()) as conn:
+        gaps = an.gap_lessons(conn)
+        clauses = an.clauses_to_revise(conn)
+        repeated = an.repeated_mistakes(conn)
+        improved = an.progress_after_revision(conn)
+        recs = an.recommendations(conn)
+    st.subheader("Leçons à revoir")
+    if not gaps:
+        st.caption("Aucune lacune détectée à partir des évaluations enregistrées.")
+    else:
+        st.dataframe([{"leçon": _LESSONS.get(g, {}).get("titre", g),
+                       "clauses": ", ".join(_LESSONS.get(g, {}).get("clauses", []))} for g in gaps],
+                     width="stretch", hide_index=True)
+        st.markdown(f"**Clauses à revoir :** {', '.join(clauses)}")
+    st.subheader("Questions souvent manquées")
+    if not repeated:
+        st.caption("Aucune question manquée plusieurs fois.")
+    else:
+        st.dataframe([{"leçon": _LESSONS.get(r["lesson_id"], {}).get("titre", r["lesson_id"]),
+                       "question": r["position"], "erreurs": f"{r['wrong']} / {r['total']}",
+                       "rappel": r["explication"]} for r in repeated], width="stretch", hide_index=True)
+    st.subheader("Progrès après révision")
+    if not improved:
+        st.caption("Aucune leçon n'a encore progressé entre deux évaluations.")
+    else:
+        st.dataframe([{"leçon": _LESSONS.get(i["lesson_id"], {}).get("titre", i["lesson_id"]),
+                       "première": f"{i['first']['score']} / {i['first']['total']}",
+                       "dernière": f"{i['last']['score']} / {i['last']['total']}",
+                       "validée": "oui" if i["validated_now"] else "non"} for i in improved],
+                     width="stretch", hide_index=True)
+    st.subheader("Recommandations")
+    st.dataframe([{"leçon": _LESSONS.get(r["lesson_id"], {}).get("titre", r["lesson_id"]),
+                   "recommandation": r["message"]} for r in recs], width="stretch", hide_index=True)
+
+
+def _statistics_view(connect) -> None:
+    with closing(connect()) as conn:
+        rate = an.success_rate(conn)
+        subjects = an.subject_success(conn)
+        days = an.progress_over_time(conn)
+        development = an.competency_development(conn)
+    c1, c2 = st.columns(2)
+    c1.metric("Taux de réussite des quiz", "aucun quiz" if rate is None else f"{rate:.0%}")
+    c2.metric("Modules évalués", len(subjects))
+    st.subheader("Réussite par module (du plus faible au plus élevé)")
+    if subjects:
+        st.dataframe([{"module": s["module"], "réponses": s["total"],
+                       "bonnes réponses": f"{s['correct']} / {s['total']}",
+                       "taux": f"{s['rate']:.0%}"} for s in subjects], width="stretch", hide_index=True)
+    else:
+        st.caption("Aucune réponse enregistrée.")
+    st.subheader("Évaluations par jour")
+    if days:
+        st.bar_chart({"évaluations": [d["evaluations"] for d in days],
+                      "réussies": [d["reussies"] for d in days]}, x_label=None)
+    else:
+        st.caption("Aucune évaluation enregistrée.")
+    st.subheader("Évolution des scores par leçon")
+    if development:
+        st.dataframe([{"leçon": _LESSONS.get(lid, {}).get("titre", lid),
+                       "scores successifs": " → ".join(f"{s['score']}/{s['total']}" for s in scores)}
+                      for lid, scores in development.items()], width="stretch", hide_index=True)
+    else:
+        st.caption("Aucun score de quiz.")
+
+
 def render(connect, no_db) -> None:
     st.title("Académie FSSC 22000")
     st.caption(content.DISCLAIMER)
     if no_db():
         return
-    home, path_tab, lesson_tab, competency_tab = st.tabs(["Accueil", "Parcours", "Leçon", "Compétences"])
+    home, path_tab, lesson_tab, competency_tab, gaps_tab, stats_tab = st.tabs(
+        ["Accueil", "Parcours", "Leçon", "Compétences", "Lacunes", "Statistiques"])
     with home:
         _home(connect)
     with path_tab:
@@ -303,3 +372,7 @@ def render(connect, no_db) -> None:
         _lesson_view(connect)
     with competency_tab:
         _competency_view(connect)
+    with gaps_tab:
+        _gaps_view(connect)
+    with stats_tab:
+        _statistics_view(connect)
