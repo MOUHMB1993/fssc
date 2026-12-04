@@ -85,6 +85,16 @@ class GapSeparationTest(unittest.TestCase):
         refs = {row["referentiel"] for row in result["sans_preuve"]}
         self.assertEqual(refs, {"ISO 22000:2018", "ISO 22002-1:2025", "ISO 22002-100:2025"})
 
+    def test_iso22002_1_pointer_clauses_are_not_gaps(self):
+        self.conn.execute("INSERT INTO clauses (referentiel, numero, titre, extrait) VALUES "
+                          "('ISO 22002-1:2025','5.1','General','The requirements in ISO 22002-100 shall apply.')")
+        self.conn.execute("INSERT INTO clauses (referentiel, numero, titre, extrait) VALUES "
+                          "('ISO 22002-1:2025','6.2','Water','The requirements in ISO 22002-100 and the following shall apply. Water')")
+        self.conn.commit()
+        nums = {n for r, n, _ in self.registry.gap_clauses(self.conn) if r == "ISO 22002-1:2025"}
+        self.assertNotIn("5.1", nums)
+        self.assertIn("6.2", nums)
+
     def test_gap_clause_list_excludes_iso9001(self):
         refs = {r for r, _, _ in self.registry.gap_clauses(self.conn)}
         self.assertEqual(refs, {"ISO 22000:2018", "ISO 22002-1:2025", "ISO 22002-100:2025"})

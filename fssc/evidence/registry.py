@@ -151,11 +151,22 @@ def open_findings(conn: sqlite3.Connection) -> List[Dict]:
 EXCLUDED_FROM_GAPS = ("ISO 9001:2015",)
 
 
+# Decision (2026-12-04): an ISO 22002-1 clause whose whole text only says that the ISO 22002-100 requirements
+# apply is a pointer, not a requirement of its own: the requirement is proved through ISO 22002-100. Clauses
+# that add their own text ("... and the following shall apply") stay in the gaps.
+_POINTER_TO_22002_100 = (
+    "referentiel = 'ISO 22002-1:2025' AND trim(coalesce(extrait, '')) LIKE 'The requirements in ISO 22002-100 shall apply.%' "
+    "AND trim(coalesce(extrait, '')) NOT LIKE '%and the following%'"
+)
+
+
 def gap_clauses(conn: sqlite3.Connection) -> list:
     """(referentiel, numero, titre) of the requirements used for gaps, in register order."""
     placeholders = ",".join("?" * len(EXCLUDED_FROM_GAPS))
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(clauses)")}
+    pointer = f" AND NOT ({_POINTER_TO_22002_100})" if "extrait" in columns else ""
     return conn.execute(
-        f"SELECT referentiel, numero, titre FROM clauses WHERE referentiel NOT IN ({placeholders}) "
+        f"SELECT referentiel, numero, titre FROM clauses WHERE referentiel NOT IN ({placeholders}){pointer} "
         "ORDER BY referentiel, rowid",
         EXCLUDED_FROM_GAPS,
     ).fetchall()
