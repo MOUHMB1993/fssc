@@ -56,8 +56,8 @@ class QuestionBankTest(unittest.TestCase):
             "FROM learning_questions ORDER BY code").fetchall()
 
     def test_migrations_seven_to_ten_are_applied(self):
-        self.assertEqual(mg.migrate(self.conn), [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17])
-        self.assertEqual(mg.current_version(self.conn), 17)
+        self.assertEqual(mg.migrate(self.conn), [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21])
+        self.assertEqual(mg.current_version(self.conn), 21)
 
     def test_all_python_questions_are_stored_once(self):
         mg.migrate(self.conn)

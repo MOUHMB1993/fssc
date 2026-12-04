@@ -644,6 +644,74 @@ def _references_pages_v17(conn: sqlite3.Connection) -> None:
             raise RuntimeError(f"question {code} absente")
 
 
+def _culture_reference_v18(conn: sqlite3.Connection) -> None:
+    """Version 18: question fund-culture-q2 (minimum elements of clause 2.5.8) cites FSSC 22000 v7, clause 2.5.8 a),
+    page 22, instead of the guidance v6, which does not state the clause.
+    """
+    cur = conn.execute(
+        "UPDATE learning_questions SET reference = ?, explication = ? WHERE code = 'fund-culture-q2'",
+        ("FSSC 22000 v7, 2.5.8 a), p. 22",
+         "La clause 2.5.8 a) de la version 7 (p. 22) liste ces quatre éléments."))
+    if cur.rowcount != 1:
+        raise RuntimeError("question fund-culture-q2 absente")
+
+
+def _nonconformity_reference_v19(conn: sqlite3.Connection) -> None:
+    """Version 19: question s9-controle-transport-q3 (non-conforming product) cites ISO 22000:2018, 8.9
+    (« Maîtrise des non-conformités des produits et des processus », p. 40), not 8.7 (monitoring and measurement).
+    """
+    cur = conn.execute(
+        "UPDATE learning_questions SET reference = ?, explication = ? WHERE code = 's9-controle-transport-q3'",
+        ("ISO 22000:2018, 8.9, p. 40",
+         "Il doit être identifié et isolé pour éviter sa sortie ou son utilisation. Ce point relève de la maîtrise "
+         "des non-conformités d'ISO 22000:2018, 8.9, hors texte de la v7."))
+    if cur.rowcount != 1:
+        raise RuntimeError("question s9-controle-transport-q3 absente")
+
+
+def _prp_frequency_option_v20(conn: sqlite3.Connection) -> None:
+    """Version 20: the correct option of s10-croisee-verification-liberation-q2 no longer says « au moins
+    mensuellement » : clause 2.5.12 gives monthly checks as an example (« routine (e.g., monthly) »), with a
+    frequency based on risk.
+    """
+    import json
+
+    old = "Réalisées au moins mensuellement, avec une fréquence et des critères fondés sur le risque"
+    new = "Routinières (par exemple mensuelles), avec une fréquence et des critères fondés sur le risque"
+    row = conn.execute(
+        "SELECT options FROM learning_questions WHERE code = 's10-croisee-verification-liberation-q2'").fetchone()
+    if row is None:
+        raise RuntimeError("question s10-croisee-verification-liberation-q2 absente")
+    options = json.loads(row[0])
+    if options[0] == new:
+        return  # base créée avec le contenu courant : déjà à jour
+    if options[0] != old:
+        raise RuntimeError("option de référence inattendue pour s10-croisee-verification-liberation-q2")
+    options[0] = new
+    conn.execute(
+        "UPDATE learning_questions SET options = ? WHERE code = 's10-croisee-verification-liberation-q2'",
+        (json.dumps(options, ensure_ascii=False),))
+
+
+def _audit_scenario_v21(conn: sqlite3.Connection) -> None:
+    """Version 21: question audit-scenarios-simules-q1 (P7, M7-6) is stated for a surveillance audit. Without that
+    precision, the answer « suspension » was wrong for an initial audit, where clause 6.2.2 (p. 43) requires the
+    Stage 2 audit to be repeated within 6 months.
+    """
+    cur = conn.execute(
+        "UPDATE learning_questions SET enonce = ?, options = ?, explication = ?, reference = ? "
+        "WHERE code = 'audit-scenarios-simules-q1'",
+        ("[SIMULÉ, fictif] Lors d'un audit de surveillance, une non-conformité majeure n'est pas clôturée 30 jours "
+         "après la fin de l'audit, sans mesure temporaire acceptée. Selon 6.2.2 :",
+         '["Le certificat est suspendu", "Rien : 30 jours est acceptable", "Un avertissement oral suffit", '
+         '"La non-conformité devient mineure après 30 jours"]',
+         "6.2.2 3) : sans clôture dans les 28 jours, le certificat est suspendu (p. 43). Pour un audit initial, la règle "
+         "est différente : le Stage 2 est à refaire dans les 6 mois (même page).",
+         "FSSC 22000 v7, partie 3, 6.2.2 3), p. 43"))
+    if cur.rowcount != 1:
+        raise RuntimeError("question audit-scenarios-simules-q1 absente")
+
+
 MIGRATIONS: List[Migration] = [
     Migration(1, "audit_log et second_confirme_le", _baseline_v1),
     Migration(2, "requirement_meta (métadonnées des exigences)", _requirement_meta_v2),
@@ -662,6 +730,10 @@ MIGRATIONS: List[Migration] = [
     Migration(15, "académie : s12 (2.5.18, fonction centrale) rattachée au parcours P4", _s12_to_p4_v15),
     Migration(16, "académie : références de s12 avec clause et page (FSSC 22000 v7, p. 26)", _s12_reference_v16),
     Migration(17, "académie : références avec page (ISO 22000 8.3, 9.3, 10.1)", _references_pages_v17),
+    Migration(18, "académie : référence de la question sur la clause 2.5.8 (FSSC v7, p. 22)", _culture_reference_v18),
+    Migration(19, "académie : question sur les produits non conformes (ISO 22000 8.9, p. 40)", _nonconformity_reference_v19),
+    Migration(20, "académie : formulation de la vérification des PRP (2.5.12, fréquence fondée sur le risque)", _prp_frequency_option_v20),
+    Migration(21, "académie : scénario P7 précisé (audit de surveillance, 6.2.2)", _audit_scenario_v21),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (
