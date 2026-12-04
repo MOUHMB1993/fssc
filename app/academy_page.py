@@ -12,7 +12,7 @@ import streamlit as st
 from fssc.core import audit
 from fssc.learning import academy as ac
 from fssc.learning import analysis as an
-from fssc.learning import competency, content, providers
+from fssc.learning import competency, content, providers, sections
 
 _STATE_LABELS = {
     competency.OPEN: "ouverte, quiz non passé",
@@ -185,8 +185,16 @@ def _lesson_view(connect) -> None:
     st.subheader("Objectifs")
     for objective in lesson["objectifs"]:
         st.markdown(f"- {objective}")
-    st.info("Les sections détaillées (explication, interprétation, exemples, erreurs fréquentes, point de vue "
-            "de l'auditeur) ne sont pas encore rédigées : elles attendent des sources validées.")
+    blocks = sections.sections_for(lesson_id)
+    if blocks:
+        st.caption("Chaque bloc indique sa nature. Une explication n'est pas le texte officiel de la norme.")
+        for block in blocks:
+            with st.container(border=True):
+                st.markdown(f"**{sections.BLOCK_LABELS[block['type']]} — {block['titre']}**")
+                st.markdown(block["texte"])
+    else:
+        st.info("Les sections détaillées de cette leçon ne sont pas encore rédigées : elles attendent des "
+                "sources validées.")
 
     st.subheader("Dans vos documents (preuves confirmées)")
     if evidence:
