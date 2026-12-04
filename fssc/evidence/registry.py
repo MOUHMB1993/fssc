@@ -144,10 +144,11 @@ def open_findings(conn: sqlite3.Connection) -> List[Dict]:
     return [{"annee": a, "clause": c, "constat": k, "statut": s} for a, c, k, s in rows]
 
 
-# Temporary (decision of 2026-12-03): ISO 22002 requirements stay in the register but are kept
-# out of the gap calculation, the dashboard counts and the readiness checklist until their
-# applicability to the factory is verified. Remove an entry here to bring it back.
-EXCLUDED_FROM_GAPS = ("ISO 22002-1:2025", "ISO 22002-100:2025")
+# Decision (2026-12-04): ISO 9001:2015 is not a requirement of FSSC 22000 v7. It stays in the register as a
+# reference, out of the gap calculation, the dashboard counts and the readiness checklist. ISO 22002-1 and
+# ISO 22002-100 are PRP requirements for the CIV subcategory (FSSC v7, table 1): they now count in the gaps.
+# Remove an entry here to bring it back.
+EXCLUDED_FROM_GAPS = ("ISO 9001:2015",)
 
 
 def gap_clauses(conn: sqlite3.Connection) -> list:

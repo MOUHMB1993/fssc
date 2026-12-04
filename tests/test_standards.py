@@ -58,7 +58,7 @@ class RequirementMetaMigrationTest(unittest.TestCase):
 
 
 class GapSeparationTest(unittest.TestCase):
-    """ISO 22002 requirements are kept out of the gap calculation until their applicability is verified."""
+    """ISO 9001 is a reference only (kept out of the gaps); ISO 22002 requirements are in the gaps (decision 2026-12-04)."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gap_test_"))
@@ -70,6 +70,7 @@ class GapSeparationTest(unittest.TestCase):
         self.conn.execute("INSERT INTO clauses (referentiel, numero, titre) VALUES ('ISO 22000:2018','4.1','Contexte')")
         self.conn.execute("INSERT INTO clauses (referentiel, numero, titre) VALUES ('ISO 22002-1:2025','4.1','Boundaries')")
         self.conn.execute("INSERT INTO clauses (referentiel, numero, titre) VALUES ('ISO 22002-100:2025','7.2.1','Pest')")
+        self.conn.execute("INSERT INTO clauses (referentiel, numero, titre) VALUES ('ISO 9001:2015','4.1','Contexte')")
         self.conn.commit()
         from fssc.evidence import registry
         registry.init_schema(self.conn)
@@ -79,14 +80,14 @@ class GapSeparationTest(unittest.TestCase):
         self.conn.close()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def test_iso22002_not_in_gaps_but_iso22000_is(self):
+    def test_iso9001_not_in_gaps_but_iso22002_is(self):
         result = self.registry.gaps(self.conn)
         refs = {row["referentiel"] for row in result["sans_preuve"]}
-        self.assertEqual(refs, {"ISO 22000:2018"})
+        self.assertEqual(refs, {"ISO 22000:2018", "ISO 22002-1:2025", "ISO 22002-100:2025"})
 
-    def test_gap_clause_list_excludes_iso22002(self):
+    def test_gap_clause_list_excludes_iso9001(self):
         refs = {r for r, _, _ in self.registry.gap_clauses(self.conn)}
-        self.assertEqual(refs, {"ISO 22000:2018"})
+        self.assertEqual(refs, {"ISO 22000:2018", "ISO 22002-1:2025", "ISO 22002-100:2025"})
 
 
 class Iso22002ExtractionTest(unittest.TestCase):

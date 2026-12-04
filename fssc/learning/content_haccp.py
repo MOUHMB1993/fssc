@@ -348,8 +348,8 @@ HACCP_LESSONS = [
              "texte": ("Dans une biscuiterie fictive, la cuisson détruit les bactéries. Elle est un CCP. Le nettoyage des tables "
                        "relève des BPH : il ne suffit pas à maîtriser le danger seul, car il n'est pas une étape précise de contrôle.")},
             {"type": "A_VERIFIER", "titre": "À relire avant usage",
-             "texte": ("Le terme OPRP, utilisé dans ISO 22000, correspond à la notion de PRPo : à vérifier dans le texte ISO "
-                       "avant de l'employer.")},
+             "texte": ("Ce projet emploie le terme PRPo (programme prérequis opérationnel). ISO 22000:2018 et sa version "
+                       "anglaise utilisent le sigle OPRP : à vérifier dans le texte officiel avant usage.")},
         ],
     },
     {
