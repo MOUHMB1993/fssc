@@ -567,6 +567,35 @@ def _avance_structure_v13(conn: sqlite3.Connection) -> None:
             )
 
 
+def _audit_structure_v14(conn: sqlite3.Connection) -> None:
+    """Version 14: path P7 (Compétences professionnelles en audit) gets five modules (M7-2 to M7-6), one lesson
+    each, and their questions. Lesson s12-fonction-centrale-audit (M7-1) is not changed. Sources: FSSC 22000 v7
+    part 3 and ISO 22000:2018 (French), so the lessons carry source pages. The simulated scenarios of M7-6 are
+    fictitious and labelled as such. Existing rows are not changed.
+    """
+    import json
+    from fssc.learning import content_audit as cu
+
+    conn.executemany(
+        "INSERT INTO learning_modules (id, path_id, ordre, titre) VALUES (?, 'P7', ?, ?)",
+        [(mid, int(mid.split("-")[1]), titre) for mid, titre in cu.AUDIT_MODULES])
+    for lesson in cu.AUDIT_LESSONS:
+        conn.execute(
+            "INSERT INTO learning_lessons (id, module_id, ordre, titre, norme, edition, clauses, "
+            "source_document, source_page) VALUES (?, ?, 1, ?, ?, ?, '', ?, ?)",
+            (lesson["id"], lesson["module"], lesson["titre"], cu.AUDIT_NORME, cu.AUDIT_EDITION,
+             cu.AUDIT_DOCUMENT, lesson["source_page"]))
+        for position, question in enumerate(lesson["questions"], start=1):
+            conn.execute(
+                "INSERT INTO learning_questions (lesson_id, type, enonce, options, bonnes_reponses, "
+                "explication, reference, statut_verification, code) "
+                "VALUES (?, 'CHOIX', ?, ?, ?, ?, ?, 'EN_ATTENTE_REVUE', ?)",
+                (lesson["id"], question["q"], json.dumps(question["options"], ensure_ascii=False),
+                 json.dumps([question["bonne"]]), question["explication"], question["reference"],
+                 f"{lesson['id']}-q{position}"),
+            )
+
+
 MIGRATIONS: List[Migration] = [
     Migration(1, "audit_log et second_confirme_le", _baseline_v1),
     Migration(2, "requirement_meta (métadonnées des exigences)", _requirement_meta_v2),
@@ -581,6 +610,7 @@ MIGRATIONS: List[Migration] = [
     Migration(11, "académie : parcours P4 aligné sur FSSC 22000 v7, section 2.5", _p4_fssc_v7_v11),
     Migration(12, "académie : parcours P5 (ISO 22002-1 et ISO 22002-100), modules et questions", _iso22002_structure_v12),
     Migration(13, "académie : parcours P6 (management avancé), modules et questions", _avance_structure_v13),
+    Migration(14, "académie : parcours P7 (audit), modules et questions", _audit_structure_v14),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (
