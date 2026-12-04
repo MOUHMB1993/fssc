@@ -13,6 +13,15 @@ from app import views  # noqa: E402
 
 st.set_page_config(page_title="FSSC 22000 — Assistant audit", layout="wide")
 
+# Indicator labels wrap onto several lines instead of being cut with an ellipsis (dashboard, narrow screens).
+st.markdown(
+    "<style>"
+    "[data-testid='stMetricLabel'] p, [data-testid='stMetricLabel'] label "
+    "{white-space: normal !important; overflow: visible !important; text-overflow: clip !important;}"
+    "</style>",
+    unsafe_allow_html=True,
+)
+
 
 @st.cache_resource(show_spinner=False)
 def _startup_once() -> dict:
