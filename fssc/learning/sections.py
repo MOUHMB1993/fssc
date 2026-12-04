@@ -17,6 +17,7 @@ from typing import Dict, List
 
 from fssc.learning.content_fondamentaux import FONDAMENTAUX_LESSONS
 from fssc.learning.content_iso22002 import ISO22002_LESSONS
+from fssc.learning.content_avance import AVANCE_LESSONS
 from fssc.learning.content_haccp import HACCP_LESSONS
 
 BLOCK_TYPES = ("OFFICIEL", "EXPLICATION", "RECOMMANDATION", "EXEMPLE", "A_VERIFIER")
@@ -275,6 +276,7 @@ SECTIONS.update({lesson["id"]: lesson["sections"] for lesson in HACCP_LESSONS})
 # Phase E, lot P1 : fondamentaux (CXC 1-1969 et guide FSSC v6).
 SECTIONS.update({lesson["id"]: lesson["sections"] for lesson in FONDAMENTAUX_LESSONS})
 SECTIONS.update({lesson["id"]: lesson["sections"] for lesson in ISO22002_LESSONS})
+SECTIONS.update({lesson["id"]: lesson["sections"] for lesson in AVANCE_LESSONS})
 
 
 def sections_for(lesson_id: str) -> List[dict]:

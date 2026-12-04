@@ -397,5 +397,9 @@ from fssc.learning.content_iso22002 import ISO22002_LESSONS as _ISO22002_LESSONS
 
 LESSONS.extend(_ISO22002_LESSONS)
 
+from fssc.learning.content_avance import AVANCE_LESSONS as _AVANCE_LESSONS  # noqa: E402
+
+LESSONS.extend(_AVANCE_LESSONS)
+
 DISCLAIMER = ("Contenu pédagogique préparé pour cet outil. Il ne remplace pas le texte officiel de "
               "la norme ni de FSSC 22000 v7. Vérifiez chaque point dans le référentiel avant usage.")
