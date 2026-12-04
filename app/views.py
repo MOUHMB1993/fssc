@@ -57,14 +57,16 @@ def dashboard():
         ).fetchone()[0]
         findings = conn.execute("SELECT COUNT(*) FROM findings").fetchone()[0]
         gaps = registry.gaps(conn, today=date.today())
-    c1, c2, c3, c4 = st.columns(4)
+    # Three columns per row so that the labels are not truncated on a laptop screen.
+    c1, c2, c3 = st.columns(3)
     c1.metric("Documents indexés", docs[0] or 0)
     c2.metric("Passages recherchables", f"{(docs[1] or 0):,}".replace(",", " "))
     c3.metric("Exigences listées", clauses)
-    c4.metric("Exigences avec preuve confirmée", confirmed)
-    c5, c6, c7 = st.columns(3)
-    c5.metric("Exigences sans preuve confirmée", len(gaps["sans_preuve"]))
+    c4, c5, c6 = st.columns(3)
+    c4.metric("Avec preuve confirmée", confirmed)
+    c5.metric("Sans preuve confirmée", len(gaps["sans_preuve"]))
     c6.metric("Preuves à renouveler", len(gaps["preuve_ancienne"]))
+    c7, _ = st.columns(2)
     c7.metric("CAR non clôturées", f"{len(gaps['car_ouvertes'])} / {findings}")
     st.info("Les chiffres ci-dessus ne prouvent pas la conformité. Une exigence devient prouvée "
             "seulement après confirmation d'un lien par l'utilisateur.")
