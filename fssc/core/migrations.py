@@ -613,6 +613,21 @@ def _s12_to_p4_v15(conn: sqlite3.Connection) -> None:
         raise RuntimeError("module M7-1 absent ou non vide")
 
 
+def _s12_reference_v16(conn: sqlite3.Connection) -> None:
+    """Version 16: the references of the three questions of s12 (FSSC 22000 v7, 2.5.18) give the clause and its page
+    (PDF page 26), instead of the list of clauses of the lesson.
+    """
+    refs = {
+        "s12-fonction-centrale-audit-q1": "FSSC 22000 v7, 2.5.18.1, p. 26",
+        "s12-fonction-centrale-audit-q2": "FSSC 22000 v7, 2.5.18.2, p. 26",
+        "s12-fonction-centrale-audit-q3": "FSSC 22000 v7, 2.5.18.2, p. 26",
+    }
+    for code, ref in refs.items():
+        cur = conn.execute("UPDATE learning_questions SET reference = ? WHERE code = ?", (ref, code))
+        if cur.rowcount != 1:
+            raise RuntimeError(f"question {code} absente")
+
+
 MIGRATIONS: List[Migration] = [
     Migration(1, "audit_log et second_confirme_le", _baseline_v1),
     Migration(2, "requirement_meta (métadonnées des exigences)", _requirement_meta_v2),
@@ -629,6 +644,7 @@ MIGRATIONS: List[Migration] = [
     Migration(13, "académie : parcours P6 (management avancé), modules et questions", _avance_structure_v13),
     Migration(14, "académie : parcours P7 (audit), modules et questions", _audit_structure_v14),
     Migration(15, "académie : s12 (2.5.18, fonction centrale) rattachée au parcours P4", _s12_to_p4_v15),
+    Migration(16, "académie : références de s12 avec clause et page (FSSC 22000 v7, p. 26)", _s12_reference_v16),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (
