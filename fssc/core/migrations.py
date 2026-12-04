@@ -728,6 +728,32 @@ def _analysis_pages_v22(conn: sqlite3.Connection) -> None:
             raise RuntimeError(f"question {code} absente")
 
 
+def _iso22002_english_v23(conn: sqlite3.Connection) -> None:
+    """Version 23: the P5 lessons (ISO 22002-1 and ISO 22002-100) cite the official English texts, with the pages of
+    those PDFs. The French PDFs in the project folder carry « Machine Translated by Google » on every page and are
+    not used as sources. Clauses that ISO 22002-1 only refers to ISO 22002-100 are now cited at their requirement in
+    ISO 22002-100. The content comes from fssc.learning.content_iso22002.
+    """
+    import json
+    from fssc.learning import content_iso22002 as ci
+
+    for lesson in ci.ISO22002_LESSONS:
+        cur = conn.execute(
+            "UPDATE learning_lessons SET norme = ?, edition = ?, source_document = ?, source_page = ? WHERE id = ?",
+            (ci.P5_NORME, ci.P5_EDITION, ci.P5_DOCUMENT, lesson["source_page"], lesson["id"]))
+        if cur.rowcount != 1:
+            raise RuntimeError(f"leçon {lesson['id']} absente")
+        for position, question in enumerate(lesson["questions"], start=1):
+            cur = conn.execute(
+                "UPDATE learning_questions SET enonce = ?, options = ?, bonnes_reponses = ?, explication = ?, "
+                "reference = ? WHERE code = ?",
+                (question["q"], json.dumps(question["options"], ensure_ascii=False),
+                 json.dumps([question["bonne"]]), question["explication"], question["reference"],
+                 f"{lesson['id']}-q{position}"))
+            if cur.rowcount != 1:
+                raise RuntimeError(f"question {lesson['id']}-q{position} absente")
+
+
 MIGRATIONS: List[Migration] = [
     Migration(1, "audit_log et second_confirme_le", _baseline_v1),
     Migration(2, "requirement_meta (métadonnées des exigences)", _requirement_meta_v2),
@@ -751,6 +777,7 @@ MIGRATIONS: List[Migration] = [
     Migration(20, "académie : formulation de la vérification des PRP (2.5.12, fréquence fondée sur le risque)", _prp_frequency_option_v20),
     Migration(21, "académie : scénario P7 précisé (audit de surveillance, 6.2.2)", _audit_scenario_v21),
     Migration(22, "académie : pages exactes de 8.5.2.2 à 8.5.2.4 dans P6 (p. 35 et 36)", _analysis_pages_v22),
+    Migration(23, "académie : P5 fondé sur les textes anglais officiels (pages EN, renvois vers ISO 22002-100)", _iso22002_english_v23),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (
