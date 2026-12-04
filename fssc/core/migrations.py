@@ -628,6 +628,22 @@ def _s12_reference_v16(conn: sqlite3.Connection) -> None:
             raise RuntimeError(f"question {code} absente")
 
 
+def _references_pages_v17(conn: sqlite3.Connection) -> None:
+    """Version 17: three references get their page from the referentiel table (clauses.page, title checked on that
+    page): allergen traceability ISO 22000 8.3 (p. 31), CAR closure ISO 22000 10.1 (p. 46), management review
+    ISO 22000 9.3 (p. 44). The reference of s9 (ISO 22000 8.7) is not changed: its clause does not match the question.
+    """
+    refs = {
+        "s5-allergenes-tracabilite-q2": "ISO 22000:2018, 8.3, p. 31",
+        "s6-actions-revue-q1": "ISO 22000:2018, 10.1, p. 46",
+        "s6-actions-revue-q2": "ISO 22000:2018, 9.3, p. 44",
+    }
+    for code, ref in refs.items():
+        cur = conn.execute("UPDATE learning_questions SET reference = ? WHERE code = ?", (ref, code))
+        if cur.rowcount != 1:
+            raise RuntimeError(f"question {code} absente")
+
+
 MIGRATIONS: List[Migration] = [
     Migration(1, "audit_log et second_confirme_le", _baseline_v1),
     Migration(2, "requirement_meta (métadonnées des exigences)", _requirement_meta_v2),
@@ -645,6 +661,7 @@ MIGRATIONS: List[Migration] = [
     Migration(14, "académie : parcours P7 (audit), modules et questions", _audit_structure_v14),
     Migration(15, "académie : s12 (2.5.18, fonction centrale) rattachée au parcours P4", _s12_to_p4_v15),
     Migration(16, "académie : références de s12 avec clause et page (FSSC 22000 v7, p. 26)", _s12_reference_v16),
+    Migration(17, "académie : références avec page (ISO 22000 8.3, 9.3, 10.1)", _references_pages_v17),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (
