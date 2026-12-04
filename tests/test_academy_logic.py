@@ -29,8 +29,9 @@ class AcademyLogicTest(unittest.TestCase):
     def test_every_existing_lesson_has_a_position_in_the_academy(self):
         order = [le["id"] for le in ac.lessons_in_order(self.conn)]
         self.assertEqual(sorted(order), sorted(cp.lesson_ids()))
-        # path 2 (HACCP) comes before path 3 (ISO 22000) in the approved order
-        self.assertEqual(order[0], "s2-prp-prpo-ccp")
+        # path 1 (fundamentals) comes first, then path 2 (HACCP), then path 3 (ISO 22000)
+        self.assertEqual(order[0], "fund-dangers")
+        self.assertLess(order.index("s2-prp-prpo-ccp"), order.index("s1-structure"))
 
     def test_neighbours_follow_the_academy_order_and_stop_at_the_ends(self):
         order = [le["id"] for le in ac.lessons_in_order(self.conn)]
@@ -41,7 +42,8 @@ class AcademyLogicTest(unittest.TestCase):
     def test_paths_list_lessons_under_their_modules(self):
         data = {p["id"]: p for p in ac.paths(self.conn)}
         self.assertEqual(len(data), 7)
-        self.assertEqual(data["P1"]["lessons"], [])
+        self.assertIn("fund-dangers", data["P1"]["lessons"])
+        self.assertEqual(len(data["P1"]["lessons"]), 7)
         self.assertIn("s1-structure", data["P3"]["lessons"])
         all_lessons = [lid for p in data.values() for lid in p["lessons"]]
         self.assertEqual(sorted(all_lessons), sorted(cp.lesson_ids()))

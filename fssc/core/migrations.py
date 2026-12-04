@@ -408,6 +408,41 @@ def _haccp_structure_v8(conn: sqlite3.Connection) -> None:
             )
 
 
+def _fundamentals_v9(conn: sqlite3.Connection) -> None:
+    """Version 9: path P1 (Fondamentaux de la sécurité des denrées) gets seven modules (M1-1 to M1-7),
+    one lesson each, and their questions. Sources: CXC 1-1969 (révision 2022) and the FSSC 22000 v6
+    culture guidance, so lessons carry source pages, not database clauses. Path P1 moves to EN_COURS.
+    Existing rows are not changed.
+    """
+    import json
+    from fssc.learning import content_fondamentaux as cf
+
+    conn.executemany(
+        "INSERT INTO learning_modules (id, path_id, ordre, titre) VALUES (?, 'P1', ?, ?)",
+        [(mid, int(mid.split("-")[1]), titre) for mid, titre in cf.FONDAMENTAUX_MODULES])
+    for lesson in cf.FONDAMENTAUX_LESSONS:
+        document = cf.GUIDE_CULTURE_DOCUMENT if lesson["id"] == "fund-culture" else cf.CODEX_DOCUMENT
+        norme = "Guide FSSC 22000 v6" if lesson["id"] == "fund-culture" else cf.CODEX_NORME
+        edition = "juillet 2023" if lesson["id"] == "fund-culture" else cf.CODEX_EDITION
+        if lesson["id"] == "fund-sms":
+            norme, edition = "CXC 1-1969 ; ISO 22000:2018", f"{cf.CODEX_EDITION} ; 2018-06"
+        conn.execute(
+            "INSERT INTO learning_lessons (id, module_id, ordre, titre, norme, edition, clauses, "
+            "source_document, source_page) VALUES (?, ?, 1, ?, ?, ?, '', ?, ?)",
+            (lesson["id"], lesson["module"], lesson["titre"], norme, edition, document,
+             lesson["source_page"]))
+        for position, question in enumerate(lesson["questions"], start=1):
+            conn.execute(
+                "INSERT INTO learning_questions (lesson_id, type, enonce, options, bonnes_reponses, "
+                "explication, reference, statut_verification, code) "
+                "VALUES (?, 'CHOIX', ?, ?, ?, ?, ?, 'EN_ATTENTE_REVUE', ?)",
+                (lesson["id"], question["q"], json.dumps(question["options"], ensure_ascii=False),
+                 json.dumps([question["bonne"]]), question["explication"], question["reference"],
+                 f"{lesson['id']}-q{position}"),
+            )
+    conn.execute("UPDATE learning_paths SET statut = 'EN_COURS' WHERE id = 'P1'")
+
+
 @dataclass(frozen=True)
 class Migration:
     version: int
@@ -424,6 +459,7 @@ MIGRATIONS: List[Migration] = [
     Migration(6, "académie : sept leçons ISO 22000 (chapitres 4 à 10)", _academy_seed_v6),
     Migration(7, "académie : banque de questions avec codes stables", _question_bank_v7),
     Migration(8, "académie : parcours P2 (maîtrise HACCP), dix modules CXC 1-1969", _haccp_structure_v8),
+    Migration(9, "académie : parcours P1 (fondamentaux), sept modules", _fundamentals_v9),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (

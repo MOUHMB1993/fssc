@@ -55,14 +55,14 @@ class QuestionBankTest(unittest.TestCase):
             "SELECT code, lesson_id, enonce, options, bonnes_reponses, explication, type, statut_verification "
             "FROM learning_questions ORDER BY code").fetchall()
 
-    def test_migrations_seven_and_eight_are_applied(self):
-        self.assertEqual(mg.migrate(self.conn), [7, 8])
-        self.assertEqual(mg.current_version(self.conn), 8)
+    def test_migrations_seven_to_nine_are_applied(self):
+        self.assertEqual(mg.migrate(self.conn), [7, 8, 9])
+        self.assertEqual(mg.current_version(self.conn), 9)
 
     def test_all_python_questions_are_stored_once(self):
         mg.migrate(self.conn)
         self.assertEqual(len(self._rows()), len(_expected_questions()))
-        self.assertEqual(len(self._rows()), 87)
+        self.assertEqual(len(self._rows()), 108)
 
     def test_codes_are_stable_unique_and_follow_the_lesson(self):
         mg.migrate(self.conn)
@@ -100,10 +100,10 @@ class QuestionBankTest(unittest.TestCase):
         mg.migrate(self.conn)
         self.assertEqual(self._history(), self.before)
 
-    def test_migrations_seven_and_eight_run_only_once(self):
+    def test_migrations_seven_to_nine_run_only_once(self):
         mg.migrate(self.conn)
         self.assertEqual(mg.migrate(self.conn), [])
-        self.assertEqual(len(self._rows()), 87)
+        self.assertEqual(len(self._rows()), 108)
 
 
 if __name__ == "__main__":

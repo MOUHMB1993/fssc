@@ -45,8 +45,8 @@ class AcademyMigrationTest(unittest.TestCase):
 
     def test_migration_five_adds_structure_and_keeps_existing_records(self):
         applied = mg.migrate(self.conn)
-        self.assertEqual(applied, [5, 6, 7, 8])
-        self.assertEqual(mg.current_version(self.conn), 8)
+        self.assertEqual(applied, [5, 6, 7, 8, 9])
+        self.assertEqual(mg.current_version(self.conn), 9)
         self.assertEqual(_snapshot(self.conn), self.before, "progress and history must not change")
 
     def test_all_existing_lessons_are_placed_and_pending_review(self):
@@ -66,7 +66,7 @@ class AcademyMigrationTest(unittest.TestCase):
         paths = self.conn.execute("SELECT id, statut FROM learning_paths ORDER BY ordre").fetchall()
         self.assertEqual([p[0] for p in paths], ["P1", "P2", "P3", "P4", "P5", "P6", "P7"])
         empty = {p[0] for p in paths if p[1] == "A_CONSTRUIRE"}
-        self.assertEqual(empty, {"P1", "P5"}, "paths without any lesson yet")
+        self.assertEqual(empty, {"P5"}, "paths still to build (P1 moved to EN_COURS in migration 9)")
 
     def test_assessment_history_stays_immutable_after_migration(self):
         mg.migrate(self.conn)
@@ -100,7 +100,7 @@ class AcademyMigrationTest(unittest.TestCase):
     def test_migration_can_be_reapplied_after_rollback(self):
         mg.migrate(self.conn)
         mg.rollback_v5(self.conn)
-        self.assertEqual(mg.migrate(self.conn), [5, 6, 7, 8])
+        self.assertEqual(mg.migrate(self.conn), [5, 6, 7, 8, 9])
         self.assertEqual(_snapshot(self.conn), self.before)
 
 
