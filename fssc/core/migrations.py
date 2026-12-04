@@ -162,6 +162,145 @@ def _learning_v4(conn: sqlite3.Connection) -> None:
         )
 
 
+_PATHS_V5 = [
+    ("P1", 1, "Fondamentaux de la sécurité des denrées", "A_CONSTRUIRE"),
+    ("P2", 2, "Maîtrise HACCP", "EN_COURS"),
+    ("P3", 3, "ISO 22000:2018", "EN_COURS"),
+    ("P4", 4, "FSSC 22000 version 7", "EN_COURS"),
+    ("P5", 5, "ISO 22002-1:2025 et ISO 22002-100:2025", "A_CONSTRUIRE"),
+    ("P6", 6, "Management avancé de la sécurité des denrées", "EN_COURS"),
+    ("P7", 7, "Compétences professionnelles en audit", "EN_COURS"),
+]
+
+_MODULES_V5 = [
+    ("M2-1", "P2", 1, "PRP, PRPo et CCP"),
+    ("M2-2", "P2", 2, "Principes HACCP"),
+    ("M3-1", "P3", 1, "Structure et approche processus (clauses 4 à 10)"),
+    ("M4-1", "P4", 1, "Fraude et défense des aliments (2.5.3, 2.5.4)"),
+    ("M4-2", "P4", 2, "Allergènes, traçabilité et rappel (2.5.6, 2.5.14, 8.3)"),
+    ("M4-3", "P4", 3, "Fournisseurs, services et étiquetage (2.5.1, 2.5.2, 2.5.5)"),
+    ("M4-4", "P4", 4, "Environnement et culture (2.5.7, 2.5.8)"),
+    ("M4-5", "P4", 5, "Contrôle, transport et entrepôts (2.5.9, 2.5.10)"),
+    ("M4-6", "P4", 6, "Contamination croisée, vérification et libération (2.5.11 à 2.5.13)"),
+    ("M4-7", "P4", 7, "Équipements, pertes et communication (2.5.15 à 2.5.17)"),
+    ("M6-1", "P6", 1, "Revue, audit et amélioration (9.2, 9.3, 10.1)"),
+    ("M7-1", "P7", 1, "Fonction centrale et audit interne (2.5.18)"),
+]
+
+_ISO = ("ISO 22000:2018", "deuxième édition 2018-06 (FR)")
+_FSSC = ("FSSC 22000 v7", "Version 7.0, mai 2026 (EN)")
+_MIXED = ("ISO 22000:2018 ; FSSC 22000 v7", "2018-06 (FR) ; Version 7.0, mai 2026 (EN)")
+
+# The 12 existing lessons (fssc/learning/content.py), placed in a module. Titles and clauses are
+# copied, not changed. Every lesson starts as EN_ATTENTE_REVUE: no page or source is recorded yet.
+_LESSONS_V5 = [
+    ("s1-structure", "M3-1", 1, "Structure d'ISO 22000 et approche processus", _ISO, "4;5;6;7;8;9;10"),
+    ("s2-prp-prpo-ccp", "M2-1", 1, "PRP, PRPo et CCP", _ISO, "8"),
+    ("s3-haccp", "M2-2", 1, "Les 7 principes HACCP", _ISO, "8"),
+    ("s4-defense-fraude", "M4-1", 1, "Défense des aliments et fraude alimentaire", _FSSC, "2.5.3;2.5.4"),
+    ("s5-allergenes-tracabilite", "M4-2", 1, "Allergènes, traçabilité et rappel", _MIXED, "2.5.6;2.5.14;8.3"),
+    ("s6-actions-revue", "M6-1", 1, "Actions correctives, audit interne et revue de direction", _ISO, "9.2;9.3;10.1"),
+    ("s7-fournisseurs-etiquetage", "M4-3", 1, "Fournisseurs, services, étiquetage et logo", _FSSC, "2.5.1;2.5.2;2.5.5"),
+    ("s8-environnement-culture", "M4-4", 1, "Surveillance environnementale et culture de sécurité", _FSSC, "2.5.7;2.5.8"),
+    ("s9-controle-transport", "M4-5", 1, "Contrôle qualité, transport et entrepôts", _FSSC, "2.5.9;2.5.10"),
+    ("s10-croisee-verification-liberation", "M4-6", 1, "Contamination croisée, vérification des PRP et libération", _FSSC, "2.5.11;2.5.12;2.5.13"),
+    ("s11-equipements-pertes-communication", "M4-7", 1, "Équipements de mesure, pertes et communication", _FSSC, "2.5.15;2.5.16;2.5.17"),
+    ("s12-fonction-centrale-audit", "M7-1", 1, "Fonction centrale et audit interne", _FSSC, "2.5.18;2.5.18.1;2.5.18.2"),
+]
+
+
+def _academy_v5(conn: sqlite3.Connection) -> None:
+    """Version 5: learning academy structure (paths, modules, lessons, questions, attempts).
+
+    Adds tables only, plus one nullable column on learning_progress. Existing progress and the
+    assessment history are not changed. The 12 existing lessons are placed in modules; their
+    content stays in fssc/learning/content.py. Attempts are append-only, like the assessments.
+    """
+    conn.execute("""CREATE TABLE IF NOT EXISTS learning_paths (
+        id TEXT PRIMARY KEY,
+        ordre INTEGER NOT NULL,
+        titre TEXT NOT NULL,
+        statut TEXT NOT NULL DEFAULT 'A_CONSTRUIRE'
+            CHECK (statut IN ('A_CONSTRUIRE', 'EN_COURS', 'COMPLET')))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS learning_modules (
+        id TEXT PRIMARY KEY,
+        path_id TEXT NOT NULL REFERENCES learning_paths(id),
+        ordre INTEGER NOT NULL,
+        titre TEXT NOT NULL,
+        UNIQUE (path_id, ordre))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS learning_lessons (
+        id TEXT PRIMARY KEY,
+        module_id TEXT NOT NULL REFERENCES learning_modules(id),
+        ordre INTEGER NOT NULL,
+        titre TEXT NOT NULL,
+        norme TEXT,
+        edition TEXT,
+        clauses TEXT,
+        source_document TEXT,
+        source_page TEXT,
+        niveau TEXT CHECK (niveau IN ('DEBUTANT', 'INTERMEDIAIRE', 'AVANCE', 'EXPERT')),
+        duree_min INTEGER,
+        statut_verification TEXT NOT NULL DEFAULT 'EN_ATTENTE_REVUE'
+            CHECK (statut_verification IN ('EN_ATTENTE_REVUE', 'VERIFIEE', 'A_REVOIR')),
+        date_revue TEXT,
+        UNIQUE (module_id, ordre))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS learning_questions (
+        id INTEGER PRIMARY KEY,
+        lesson_id TEXT NOT NULL REFERENCES learning_lessons(id),
+        niveau TEXT CHECK (niveau IN ('DEBUTANT', 'INTERMEDIAIRE', 'AVANCE', 'EXPERT')),
+        type TEXT NOT NULL CHECK (type IN ('CHOIX', 'MULTIPLE', 'VRAI_FAUX', 'SCENARIO')),
+        enonce TEXT NOT NULL,
+        options TEXT,
+        bonnes_reponses TEXT NOT NULL,
+        explication TEXT,
+        reference TEXT,
+        statut_verification TEXT NOT NULL DEFAULT 'EN_ATTENTE_REVUE')""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS learning_attempts (
+        id INTEGER PRIMARY KEY,
+        lesson_id TEXT NOT NULL,
+        question_id INTEGER,
+        reponse TEXT,
+        correcte INTEGER NOT NULL,
+        taken_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TRIGGER IF NOT EXISTS learning_attempt_no_update
+        BEFORE UPDATE ON learning_attempts
+        BEGIN SELECT RAISE(ABORT, 'tentative non modifiable'); END""")
+    conn.execute("""CREATE TRIGGER IF NOT EXISTS learning_attempt_no_delete
+        BEFORE DELETE ON learning_attempts
+        BEGIN SELECT RAISE(ABORT, 'tentative non supprimable'); END""")
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(learning_progress)")}
+    if "derniere_position" not in columns:
+        conn.execute("ALTER TABLE learning_progress ADD COLUMN derniere_position TEXT")
+    conn.executemany("INSERT OR IGNORE INTO learning_paths (id, ordre, titre, statut) VALUES (?, ?, ?, ?)", _PATHS_V5)
+    conn.executemany("INSERT OR IGNORE INTO learning_modules (id, path_id, ordre, titre) VALUES (?, ?, ?, ?)",
+                     _MODULES_V5)
+    conn.executemany(
+        "INSERT OR IGNORE INTO learning_lessons (id, module_id, ordre, titre, norme, edition, clauses) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [(lid, mod, ordre, titre, norme, edition, clauses)
+         for lid, mod, ordre, titre, (norme, edition), clauses in _LESSONS_V5])
+
+
+def rollback_v5(conn: sqlite3.Connection) -> None:
+    """Undo version 5 on a copy of the database (tests and manual recovery only; never automatic).
+
+    Drops only the tables and column added by version 5. learning_progress rows and the
+    learning_assessments history are kept. The version is set back to 4.
+    """
+    conn.execute("DROP TRIGGER IF EXISTS learning_attempt_no_update")
+    conn.execute("DROP TRIGGER IF EXISTS learning_attempt_no_delete")
+    conn.execute("DROP TABLE IF EXISTS learning_attempts")
+    conn.execute("DROP TABLE IF EXISTS learning_questions")
+    conn.execute("DROP TABLE IF EXISTS learning_lessons")
+    conn.execute("DROP TABLE IF EXISTS learning_modules")
+    conn.execute("DROP TABLE IF EXISTS learning_paths")
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(learning_progress)")}
+    if "derniere_position" in columns:
+        conn.execute("ALTER TABLE learning_progress DROP COLUMN derniere_position")
+    conn.execute("PRAGMA user_version = 4")
+    conn.commit()
+
+
 @dataclass(frozen=True)
 class Migration:
     version: int
@@ -174,6 +313,7 @@ MIGRATIONS: List[Migration] = [
     Migration(2, "requirement_meta (métadonnées des exigences)", _requirement_meta_v2),
     Migration(3, "documents gérés, révisions figées, liens exigence-document", _documents_v3),
     Migration(4, "progression de formation et historique des évaluations", _learning_v4),
+    Migration(5, "académie : parcours, modules, leçons, questions, tentatives", _academy_v5),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (

@@ -14,9 +14,7 @@ from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 
 from fssc.core import audit
-from fssc.learning import content, progress
-
-PASS_RATIO_NUMERATOR, PASS_RATIO_DENOMINATOR = 2, 3  # two thirds of the answers
+from fssc.learning import content, policy, progress
 
 OPEN = "OUVERTE"
 IN_PROGRESS = "EN_COURS"
@@ -28,7 +26,7 @@ PRACTICE_NOT_VALID = "NON_VALIDEE"
 
 
 def passed(points: int, total: int) -> bool:
-    return total > 0 and points * PASS_RATIO_DENOMINATOR >= total * PASS_RATIO_NUMERATOR
+    return policy.theory_passed(points, total)
 
 
 def _iso(now: datetime) -> str:
