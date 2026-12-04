@@ -301,6 +301,42 @@ def rollback_v5(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+_ISO_MODULES_V6 = [
+    ("M3-2", "P3", 2, "Chapitre 4 : contexte de l'organisme"),
+    ("M3-3", "P3", 3, "Chapitre 5 : leadership"),
+    ("M3-4", "P3", 4, "Chapitre 6 : planification"),
+    ("M3-5", "P3", 5, "Chapitre 7 : support"),
+    ("M3-6", "P3", 6, "Chapitre 8 : réalisation des activités opérationnelles"),
+    ("M3-7", "P3", 7, "Chapitre 9 : évaluation des performances"),
+    ("M3-8", "P3", 8, "Chapitre 10 : amélioration"),
+]
+
+_ISO_LESSONS_V6 = [
+    ("iso-c4-contexte", "M3-2", "Chapitre 4 : contexte de l'organisme", "4;4.1;4.2;4.3;4.4"),
+    ("iso-c5-leadership", "M3-3", "Chapitre 5 : leadership", "5;5.1;5.2;5.3"),
+    ("iso-c6-planification", "M3-4", "Chapitre 6 : planification", "6;6.1;6.2;6.3"),
+    ("iso-c7-support", "M3-5", "Chapitre 7 : support", "7;7.1;7.2;7.3;7.4;7.5"),
+    ("iso-c8-realisation", "M3-6", "Chapitre 8 : réalisation des activités opérationnelles",
+     "8;8.1;8.2;8.3;8.4;8.5;8.6;8.7;8.8;8.9"),
+    ("iso-c9-evaluation", "M3-7", "Chapitre 9 : évaluation des performances",
+     "9;9.1;9.1.1;9.1.2;9.2;9.3;9.3.1;9.3.2;9.3.3"),
+    ("iso-c10-amelioration", "M3-8", "Chapitre 10 : amélioration", "10;10.1;10.2;10.3"),
+]
+
+
+def _academy_seed_v6(conn: sqlite3.Connection) -> None:
+    """Version 6: seven lessons, one per chapter of ISO 22000:2018 (4 to 10), in path 3.
+
+    Data only: no table is changed. Each lesson starts as EN_ATTENTE_REVUE.
+    """
+    conn.executemany("INSERT OR IGNORE INTO learning_modules (id, path_id, ordre, titre) VALUES (?, ?, ?, ?)",
+                     _ISO_MODULES_V6)
+    conn.executemany(
+        "INSERT OR IGNORE INTO learning_lessons (id, module_id, ordre, titre, norme, edition, clauses) "
+        "VALUES (?, ?, 1, ?, ?, ?, ?)",
+        [(lid, mod, titre, _ISO[0], _ISO[1], clauses) for lid, mod, titre, clauses in _ISO_LESSONS_V6])
+
+
 @dataclass(frozen=True)
 class Migration:
     version: int
@@ -314,6 +350,7 @@ MIGRATIONS: List[Migration] = [
     Migration(3, "documents gérés, révisions figées, liens exigence-document", _documents_v3),
     Migration(4, "progression de formation et historique des évaluations", _learning_v4),
     Migration(5, "académie : parcours, modules, leçons, questions, tentatives", _academy_v5),
+    Migration(6, "académie : sept leçons ISO 22000 (chapitres 4 à 10)", _academy_seed_v6),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (
