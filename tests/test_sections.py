@@ -25,7 +25,8 @@ class SectionStructureTest(unittest.TestCase):
         for lesson_id, blocks in sections.SECTIONS.items():
             for block in blocks:
                 if block["type"] == "OFFICIEL":
-                    self.assertTrue(block.get("clauses"), f"{lesson_id}: clause numbers missing")
+                    self.assertTrue(block.get("clauses") or block.get("source_ref"),
+                                    f"{lesson_id}: clause or source reference missing")
 
     def test_chapter_list_covers_clauses_4_to_10(self):
         self.assertEqual([c[0] for c in sections.ISO22000_CHAPTERS], ["4", "5", "6", "7", "8", "9", "10"])

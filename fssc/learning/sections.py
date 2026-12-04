@@ -15,6 +15,8 @@ Le contenu est en attente de revue humaine (statut EN_ATTENTE_REVUE dans learnin
 
 from typing import Dict, List
 
+from fssc.learning.content_haccp import HACCP_LESSONS
+
 BLOCK_TYPES = ("OFFICIEL", "EXPLICATION", "RECOMMANDATION", "EXEMPLE", "A_VERIFIER")
 
 BLOCK_LABELS = {
@@ -264,6 +266,10 @@ SECTIONS: Dict[str, List[dict]] = {
          "texte": "Les formulations exactes des sous-chapitres doivent être relues dans le document indexé."},
     ],
 }
+
+
+# Phase E, lot P2 : blocs de la leçon portés par content_haccp.py (sources : CXC 1-1969).
+SECTIONS.update({lesson["id"]: lesson["sections"] for lesson in HACCP_LESSONS})
 
 
 def sections_for(lesson_id: str) -> List[dict]:

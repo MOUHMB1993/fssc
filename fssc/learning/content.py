@@ -354,5 +354,9 @@ from fssc.learning.content_iso22000 import ISO_LESSONS as _ISO_LESSONS  # noqa: 
 
 LESSONS.extend(_ISO_LESSONS)
 
+from fssc.learning.content_haccp import HACCP_LESSONS as _HACCP_LESSONS  # noqa: E402
+
+LESSONS.extend(_HACCP_LESSONS)
+
 DISCLAIMER = ("Contenu pédagogique préparé pour cet outil. Il ne remplace pas le texte officiel de "
               "la norme ni de FSSC 22000 v7. Vérifiez chaque point dans le référentiel avant usage.")

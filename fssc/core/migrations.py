@@ -337,6 +337,77 @@ def _academy_seed_v6(conn: sqlite3.Connection) -> None:
         [(lid, mod, titre, _ISO[0], _ISO[1], clauses) for lid, mod, titre, clauses in _ISO_LESSONS_V6])
 
 
+# The 19 lessons that existed when migration 7 was written. Frozen: later lessons have their own migration.
+LEGACY_QUESTION_LESSONS = (
+    "s1-structure", "s2-prp-prpo-ccp", "s3-haccp", "s4-defense-fraude", "s5-allergenes-tracabilite",
+    "s6-actions-revue", "s7-fournisseurs-etiquetage", "s8-environnement-culture", "s9-controle-transport",
+    "s10-croisee-verification-liberation", "s11-equipements-pertes-communication",
+    "s12-fonction-centrale-audit", "iso-c4-contexte", "iso-c5-leadership", "iso-c6-planification",
+    "iso-c7-support", "iso-c8-realisation", "iso-c9-evaluation", "iso-c10-amelioration",
+)
+
+
+def _question_bank_v7(conn: sqlite3.Connection) -> None:
+    """Version 7: question bank. Each existing question is stored once, with a stable code.
+
+    The code is '<lesson_id>-q<n>' (n = 1-based position in the lesson). Text, options, the correct
+    answer (as a list of option positions), the explanation and the lesson's clauses are copied as
+    they are in fssc/learning/content.py. Attempts and assessments are not touched. Existing questions
+    are single-answer (CHOIX); the content stays EN_ATTENTE_REVUE.
+    """
+    import json
+    from fssc.learning import content
+
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(learning_questions)")}
+    if "code" not in columns:
+        conn.execute("ALTER TABLE learning_questions ADD COLUMN code TEXT")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS learning_questions_code ON learning_questions(code)")
+    known = {row[0] for row in conn.execute("SELECT id FROM learning_lessons")}
+    for lesson in content.LESSONS:
+        if lesson["id"] not in LEGACY_QUESTION_LESSONS:
+            continue
+        if lesson["id"] not in known:
+            raise RuntimeError(f"leçon absente de la structure : {lesson['id']}")
+        clauses = ";".join(lesson["clauses"])
+        for position, question in enumerate(lesson["questions"], start=1):
+            conn.execute(
+                "INSERT INTO learning_questions (lesson_id, type, enonce, options, bonnes_reponses, "
+                "explication, reference, statut_verification, code) "
+                "VALUES (?, 'CHOIX', ?, ?, ?, ?, ?, 'EN_ATTENTE_REVUE', ?)",
+                (lesson["id"], question["q"], json.dumps(question["options"], ensure_ascii=False),
+                 json.dumps([question["bonne"]]), question.get("explication", ""), clauses,
+                 f"{lesson['id']}-q{position}"),
+            )
+
+
+def _haccp_structure_v8(conn: sqlite3.Connection) -> None:
+    """Version 8: path P2 (Maîtrise HACCP) gets ten modules (M2-3 to M2-12), one lesson each,
+    and the questions of those lessons. The lessons come from CXC 1-1969 (révision 2022), so they carry
+    a source document and pages instead of ISO/FSSC clause numbers. Existing rows are not changed.
+    """
+    import json
+    from fssc.learning import content_haccp
+
+    conn.executemany(
+        "INSERT INTO learning_modules (id, path_id, ordre, titre) VALUES (?, 'P2', ?, ?)",
+        [(mid, int(mid.split("-")[1]), titre) for mid, titre in content_haccp.HACCP_MODULES])
+    for lesson in content_haccp.HACCP_LESSONS:
+        conn.execute(
+            "INSERT INTO learning_lessons (id, module_id, ordre, titre, norme, edition, clauses, "
+            "source_document, source_page) VALUES (?, ?, 1, ?, ?, ?, '', ?, ?)",
+            (lesson["id"], lesson["module"], lesson["titre"], content_haccp.CODEX_NORME,
+             content_haccp.CODEX_EDITION, content_haccp.CODEX_DOCUMENT, lesson["source_page"]))
+        for position, question in enumerate(lesson["questions"], start=1):
+            conn.execute(
+                "INSERT INTO learning_questions (lesson_id, type, enonce, options, bonnes_reponses, "
+                "explication, reference, statut_verification, code) "
+                "VALUES (?, 'CHOIX', ?, ?, ?, ?, ?, 'EN_ATTENTE_REVUE', ?)",
+                (lesson["id"], question["q"], json.dumps(question["options"], ensure_ascii=False),
+                 json.dumps([question["bonne"]]), question["explication"], question["reference"],
+                 f"{lesson['id']}-q{position}"),
+            )
+
+
 @dataclass(frozen=True)
 class Migration:
     version: int
@@ -351,6 +422,8 @@ MIGRATIONS: List[Migration] = [
     Migration(4, "progression de formation et historique des évaluations", _learning_v4),
     Migration(5, "académie : parcours, modules, leçons, questions, tentatives", _academy_v5),
     Migration(6, "académie : sept leçons ISO 22000 (chapitres 4 à 10)", _academy_seed_v6),
+    Migration(7, "académie : banque de questions avec codes stables", _question_bank_v7),
+    Migration(8, "académie : parcours P2 (maîtrise HACCP), dix modules CXC 1-1969", _haccp_structure_v8),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (

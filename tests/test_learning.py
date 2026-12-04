@@ -9,7 +9,8 @@ class LessonContentTest(unittest.TestCase):
     def test_every_lesson_has_objectives_clauses_and_questions(self):
         for lesson in content.LESSONS:
             self.assertTrue(lesson["objectifs"], lesson["id"])
-            self.assertTrue(lesson["clauses"], lesson["id"])
+            # ISO/FSSC lessons cite clauses from the database; P2 lessons cite the Codex with source_page
+            self.assertTrue(lesson["clauses"] or lesson.get("source_page"), lesson["id"])
             self.assertGreaterEqual(len(lesson["questions"]), 3, lesson["id"])
 
     def test_answers_point_to_existing_options(self):
