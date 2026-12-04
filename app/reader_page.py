@@ -34,14 +34,14 @@ def reader() -> None:
             st.session_state["reader_page_n"] = 1
         total = rd.page_count(conn, doc)
 
-        c1, c2, c3, c4 = st.columns([1, 2, 1, 4])
-        c1.button("◀ Précédente", on_click=_go, args=(-1, total), disabled=total <= 1)
+        c1, c2, c3, c4 = st.columns([2, 2, 2, 4])
+        c1.button("◀ Préc.", on_click=_go, args=(-1, total), disabled=total <= 1)
         with c2:
             if total:
                 st.number_input("Page", min_value=1, max_value=total, step=1, key="reader_page_n")
             else:
                 st.write("Aucune page indexée")
-        c3.button("Suivante ▶", on_click=_go, args=(1, total), disabled=total <= 1)
+        c3.button("Suiv. ▶", on_click=_go, args=(1, total), disabled=total <= 1)
         with c4:
             st.caption(f"{total} page(s) indexée(s)")
 
@@ -49,16 +49,20 @@ def reader() -> None:
             return
         number = int(st.session_state.get("reader_page_n", 1))
         number = min(max(number, 1), total)
+        text = rd.page_text(conn, doc, number)
         try:
             png = rd.render_page(SOURCE_ROOT, doc, number)
-            text = rd.page_text(conn, doc, number)
+            problem = ""
         except rd.ReaderError as exc:
-            st.error(f"Lecture impossible : {exc}")
-            return
+            png, problem = None, str(exc)
 
     left, right = st.columns([3, 2])
     with left:
-        st.image(png, caption=f"{doc} — page {number}")
+        if png is not None:
+            st.image(png, caption=f"{doc} — page {number}")
+        else:
+            st.warning(f"Image indisponible : {problem}. Le fichier a peut-être été déplacé ou renommé "
+                       "depuis l'indexation ; le texte indexé reste lisible à droite.")
     with right:
         st.markdown("**Texte indexé de la page**")
         st.text_area("Texte", value=text, height=520, label_visibility="collapsed")

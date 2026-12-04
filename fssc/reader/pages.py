@@ -6,6 +6,7 @@
 - Un chemin hors du dossier source est refusé.
 """
 
+import os
 import sqlite3
 from pathlib import Path
 from typing import List, Optional, Tuple
@@ -49,9 +50,13 @@ def source_file(source_root: Path, rel_path: str) -> Path:
     path = (root / rel_path).resolve()
     if root != path and root not in path.parents:
         raise ReaderError("chemin hors du dossier source")
-    if not path.is_file():
-        raise ReaderError("fichier introuvable : " + rel_path)
-    return path
+    if path.is_file():
+        return path
+    if os.name == "nt" and not str(path).startswith("\\\\?\\"):
+        long_path = Path("\\\\?\\" + str(path))  # chemins de plus de 260 caractères
+        if long_path.is_file():
+            return long_path
+    raise ReaderError("fichier introuvable dans le dossier source : " + rel_path)
 
 
 def render_page(source_root: Path, rel_path: str, number: int, dpi: int = 110) -> bytes:

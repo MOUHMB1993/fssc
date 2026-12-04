@@ -49,7 +49,8 @@ def referentiel() -> None:
         return
     with closing(_connect()) as conn:
         chapters = tree.build(conn)
-    choices = ["Tous"] + list(tree.REFERENTIELS)
+    # Un seul référentiel par défaut : la vue « Tous » dessine plus de 200 blocs et se charge lentement.
+    choices = list(tree.REFERENTIELS) + ["Tous"]
     c1, c2, c3 = st.columns([2, 2, 2])
     ref = c1.selectbox("Référentiel", choices)
     etats = c2.multiselect("État", [tree.ETAT_CONFIRME, tree.ETAT_PROPOSE, tree.ETAT_AUCUNE, tree.ETAT_RENVOI])
