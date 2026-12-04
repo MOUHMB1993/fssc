@@ -33,7 +33,7 @@ AVANCE_LESSONS = [
         "module": "M6-2",
         "semaine": 24,
         "titre": "Analyse des risques du système de management",
-        "source_page": "ISO 22000:2018, 6.1 (p. 24) ; 8.5.2 (p. 32 à 39)",
+        "source_page": "ISO 22000:2018, 6.1 (p. 24) ; 8.5.2.2 à 8.5.2.4 (p. 35 à 36)",
         "objectifs": [
             "Situer la détermination des risques et opportunités du système (6.1).",
             "Enchaîner les étapes de l'analyse des dangers : identification, évaluation, sélection des mesures (8.5.2).",
@@ -54,7 +54,7 @@ AVANCE_LESSONS = [
                          "L'étalonnage des instruments"],
              "bonne": 0,
              "explication": "8.5.2.2 (identification et niveaux acceptables) précède 8.5.2.3 (évaluation) et 8.5.2.4 (sélection et classement des mesures).",
-             "reference": "ISO 22000:2018, 8.5.2.2 à 8.5.2.4, p. 32 à 39"},
+             "reference": "ISO 22000:2018, 8.5.2.2 à 8.5.2.4, p. 35 à 36"},
             {"q": "L'évaluation des dangers (8.5.2.3) sert à :",
              "options": ["Décider si chaque danger identifié doit être maîtrisé, en tenant compte de sa probabilité et de sa gravité",
                          "Compter les lots expédiés",
@@ -62,11 +62,11 @@ AVANCE_LESSONS = [
                          "Fixer les salaires du personnel"],
              "bonne": 0,
              "explication": "L'évaluation des dangers (8.5.2.3) juge la nécessité de maîtriser chaque danger ; elle s'appuie sur la probabilité et la gravité de ses effets.",
-             "reference": "ISO 22000:2018, 8.5.2.3, p. 32 à 39"},
+             "reference": "ISO 22000:2018, 8.5.2.3, p. 36"},
         ],
         "sections": [
             {"type": "OFFICIEL", "titre": "Référence de la source",
-             "texte": "ISO 22000:2018, 6.1 (p. 24) ; 8.5.2 (p. 32 à 39), version française du projet.",
+             "texte": "ISO 22000:2018, 6.1 (p. 24) ; 8.5.2.2 à 8.5.2.4 (p. 35 à 36), version française du projet.",
              "source_ref": "ISO 22000:2018 6.1 ; 8.5.2"},
             {"type": "EXPLICATION", "titre": "Du risque à la mesure",
              "texte": ("Le système part des risques et opportunités (6.1). L'analyse des dangers (8.5.2) traite ensuite les "

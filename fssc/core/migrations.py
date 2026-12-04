@@ -712,6 +712,22 @@ def _audit_scenario_v21(conn: sqlite3.Connection) -> None:
         raise RuntimeError("question audit-scenarios-simules-q1 absente")
 
 
+def _analysis_pages_v22(conn: sqlite3.Connection) -> None:
+    """Version 22: the lesson adv-analyse-risques-sms (P6) cites the sub-clauses 8.5.2.2 to 8.5.2.4 at their exact
+    pages, 35 and 36 of the French ISO 22000:2018 PDF, instead of the broad range 32 to 39.
+    """
+    cur = conn.execute(
+        "UPDATE learning_lessons SET source_page = ? WHERE id = 'adv-analyse-risques-sms'",
+        ("ISO 22000:2018, 6.1 (p. 24) ; 8.5.2.2 à 8.5.2.4 (p. 35 à 36)",))
+    if cur.rowcount != 1:
+        raise RuntimeError("leçon adv-analyse-risques-sms absente")
+    for code, ref in (("adv-analyse-risques-sms-q2", "ISO 22000:2018, 8.5.2.2 à 8.5.2.4, p. 35 à 36"),
+                      ("adv-analyse-risques-sms-q3", "ISO 22000:2018, 8.5.2.3, p. 36")):
+        cur = conn.execute("UPDATE learning_questions SET reference = ? WHERE code = ?", (ref, code))
+        if cur.rowcount != 1:
+            raise RuntimeError(f"question {code} absente")
+
+
 MIGRATIONS: List[Migration] = [
     Migration(1, "audit_log et second_confirme_le", _baseline_v1),
     Migration(2, "requirement_meta (métadonnées des exigences)", _requirement_meta_v2),
@@ -734,6 +750,7 @@ MIGRATIONS: List[Migration] = [
     Migration(19, "académie : question sur les produits non conformes (ISO 22000 8.9, p. 40)", _nonconformity_reference_v19),
     Migration(20, "académie : formulation de la vérification des PRP (2.5.12, fréquence fondée sur le risque)", _prp_frequency_option_v20),
     Migration(21, "académie : scénario P7 précisé (audit de surveillance, 6.2.2)", _audit_scenario_v21),
+    Migration(22, "académie : pages exactes de 8.5.2.2 à 8.5.2.4 dans P6 (p. 35 et 36)", _analysis_pages_v22),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (
