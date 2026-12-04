@@ -443,6 +443,29 @@ def _fundamentals_v9(conn: sqlite3.Connection) -> None:
     conn.execute("UPDATE learning_paths SET statut = 'EN_COURS' WHERE id = 'P1'")
 
 
+def _iso_distractor_v10(conn: sqlite3.Connection) -> None:
+    """Version 10: in lesson iso-c10-amelioration, option 8.9 (a real clause about nonconformities of products)
+    was too close to the correct answer 10.1. It is replaced by 7.5. The correct answer position (1) does not
+    change. Only the text of the question options changes; attempts and assessments are not touched.
+    """
+    import json
+
+    old = json.dumps(["9.2", "10.1", "10.2", "8.9"], ensure_ascii=False)
+    new = json.dumps(["9.2", "10.1", "10.2", "7.5"], ensure_ascii=False)
+    cur = conn.execute(
+        "UPDATE learning_questions SET options = ? WHERE code = 'iso-c10-amelioration-q1' AND bonnes_reponses = '[1]' "
+        "AND options = ?",
+        (new, old))
+    if cur.rowcount == 1:
+        return
+    # Base neuve : la migration 8 a déjà inséré le texte corrigé depuis le contenu Python.
+    already = conn.execute(
+        "SELECT COUNT(*) FROM learning_questions WHERE code = 'iso-c10-amelioration-q1' "
+        "AND bonnes_reponses = '[1]' AND options = ?", (new,)).fetchone()[0]
+    if already != 1:
+        raise RuntimeError("question iso-c10-amelioration-q1 absente ou dans un état inattendu")
+
+
 @dataclass(frozen=True)
 class Migration:
     version: int
@@ -460,6 +483,7 @@ MIGRATIONS: List[Migration] = [
     Migration(7, "académie : banque de questions avec codes stables", _question_bank_v7),
     Migration(8, "académie : parcours P2 (maîtrise HACCP), dix modules CXC 1-1969", _haccp_structure_v8),
     Migration(9, "académie : parcours P1 (fondamentaux), sept modules", _fundamentals_v9),
+    Migration(10, "académie : correction d'un distracteur ISO 22000 (chapitre 10)", _iso_distractor_v10),
 ]
 
 META_SQL = """CREATE TABLE IF NOT EXISTS schema_migrations (

@@ -147,7 +147,7 @@ ISO_LESSONS = [
         "clauses": ["10", "10.1", "10.2", "10.3"],
         "questions": [
             {"q": "Quel sous-chapitre traite de la non-conformité et des actions correctives ?",
-             "options": ["9.2", "10.1", "10.2", "8.9"], "bonne": 1,
+             "options": ["9.2", "10.1", "10.2", "7.5"], "bonne": 1,
              "explication": "La non-conformité et les actions correctives sont traitées en 10.1."},
             {"q": "Quel sous-chapitre traite de l'amélioration continue ?",
              "options": ["10.1", "10.2", "10.3", "9.3"], "bonne": 1,
